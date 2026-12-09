@@ -3,24 +3,53 @@
 # under include, so this file stays the single entry point.
 name: secure-ai-gateway
 
-include: []
+include:
+  - compose.identity.yml
 
 services:
   postgres:
     # pgvector 0.8.0 is the first release with iterative index scans, which
     # the filtered retrieval query relies on (see docs/contracts/C4).
-    image: pgvector/pgvector:0.8.0-pg17
+    image: pgvector/pgvector:0.8.0-pg17@sha256:40b404964359299eefdd5f8518facf1886c562848cf4de13b6eaf91cb70c2b87
     environment:
       POSTGRES_DB: gateway
       POSTGRES_USER: gateway_owner
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
     secrets: [postgres_password]
-    ports: ["127.0.0.1:5432:5432"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U gateway_owner -d gateway"]
       interval: 2s
       retries: 30
 
+  # Runs the integration suite inside the Compose network against the same image
+  # the gateway ships in. Source is mounted so code changes need no rebuild.
+  tests:
+    profiles: ["test"]
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    working_dir: /src
+    user: "10001"
+    environment:
+      PYTHONPATH: /src
+      PGHOST: postgres
+      PGPASSWORD_FILE: /run/secrets/postgres_password
+    volumes:
+      - .:/src
+    secrets: [postgres_password, keycloak_admin_password, hsm_so_pin, hsm_user_pin]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    entrypoint: ["python", "-m", "pytest", "-p", "no:cacheprovider"]
+
 secrets:
+  keycloak_admin_password:
+    file: ./secrets/keycloak_admin_password
+  hsm_so_pin:
+    file: ./secrets/hsm_so_pin
+  hsm_user_pin:
+    file: ./secrets/hsm_user_pin
   postgres_password:
     file: ./secrets/postgres_password

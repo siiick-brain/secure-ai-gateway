@@ -42,11 +42,15 @@ jobs:
           python-version: "3.12"
       - run: pip install --require-hashes -r requirements.lock && pip install --no-deps -e .
       - name: Create throwaway service secrets
-        run: mkdir -p secrets && openssl rand -hex 24 > secrets/postgres_password
+        run: python scripts/dev_secrets.py
+      - run: docker compose --profile test build tests
       - run: docker compose up --wait
       - name: Migrate up, down and up again
-        run: alembic upgrade head && alembic downgrade base && alembic upgrade head && alembic check
-      - run: python scripts/contract_gate.py
+        run: >-
+          docker compose --profile test run --rm --entrypoint sh tests -c
+          "alembic upgrade head && alembic downgrade base && alembic upgrade head && alembic check"
+      - name: Contract gate
+        run: docker compose --profile test run --rm --entrypoint python tests scripts/contract_gate.py
 
   dependency-audit:
     # Uses the advisory database cached by security-db-update.yml. This job
