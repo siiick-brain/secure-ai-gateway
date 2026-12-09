@@ -20,6 +20,7 @@ from app.contracts.audit import (
     AuditReceipt,
     AuditSinkError,
     Decision,
+    ProhibitedAuditField,
 )
 from app.db.models import AuditChainHead, AuditEntry
 
@@ -35,6 +36,13 @@ class PgAuditSink:
         digests = check_digests(event.digests)
         created_at = format_timestamp(event.created_at)
         Decision(event.decision)
+        # Sign the canonical form of the id, the same text the verifier rebuilds
+        # from the uuid column. Signing the caller's spelling would make an
+        # uppercase id fail verification later.
+        try:
+            request_id = uuid.UUID(event.request_id)
+        except (ValueError, TypeError) as exc:
+            raise ProhibitedAuditField("request_id must be a UUID") from exc
         try:
             with Session(self._engine) as session, session.begin():
                 session.execute(
@@ -55,7 +63,7 @@ class PgAuditSink:
                     "seq": head.seq + 1,
                     "prev_hash": head.entry_hash,
                     "created_at": created_at,
-                    "request_id": event.request_id,
+                    "request_id": str(request_id),
                     "user_id": event.user_id,
                     "decision": str(event.decision),
                     "rule_id": event.rule_id,
@@ -72,7 +80,7 @@ class PgAuditSink:
                         schema_version=SCHEMA_VERSION,
                         prev_hash=head.entry_hash,
                         created_at=event.created_at,
-                        request_id=uuid.UUID(event.request_id),
+                        request_id=request_id,
                         user_id=event.user_id,
                         decision=str(event.decision),
                         rule_id=event.rule_id,
