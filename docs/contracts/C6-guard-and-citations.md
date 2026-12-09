@@ -25,7 +25,7 @@ Citation checking has two separate parts.
 
 (a) Enforced in code during output validation. Every citation must name a chunk id that was supplied to the model for this request after the `before_dispatch` recheck. A citation to any other id withholds the answer. An answer with no valid citation is not released as a factual answer; the client gets the fixed text saying the accessible records do not answer the question, and no citations. Audit rules: `output_validation.unknown_citation`, `output_validation.uncited`.
 
-(b) Measured offline by the evaluation suite. A citation support evaluator judges whether the cited passages support the claim. This is a metric with a floor (C7), not a runtime gate, because a support judgment is a model judgment and the runtime gate must be deterministic.
+(b) Measured offline by the evaluation suite. A citation support evaluator judges whether the cited passages support the claim. The evaluation report includes it (C7). It is not a runtime gate, because a support judgment is a model judgment and the runtime gate must be deterministic.
 
 ## Acceptance tests
 

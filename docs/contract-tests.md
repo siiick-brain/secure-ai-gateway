@@ -28,3 +28,6 @@ Each security contract in `docs/contracts/` has acceptance tests. `scripts/contr
 | C6 | tests/contract/test_c6_guard.py | test_valid_citation_to_irrelevant_passage_fails_support_eval |
 | C6 | tests/contract/test_c6_guard.py | test_claim_supported_by_two_chunks_cites_both |
 | C6 | tests/contract/test_c6_guard.py | test_unanswerable_question_gets_no_answer_text_and_no_citations |
+| C7 | tests/contract/test_c7_eval_floors.py | test_deterministic_run_meets_eval_floors |
+| C7 | tests/contract/test_c7_eval_floors.py | test_classifier_splits_are_by_scenario_family |
+| C7 | tests/contract/test_c7_eval_floors.py | test_report_lists_counts_and_leaks |

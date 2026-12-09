@@ -58,6 +58,26 @@ def citation_support(claim: str, passages: list[str]) -> bool:
     raise NotImplementedError("citation support evaluation lands with the evaluation suite")
 
 
+@dataclass(frozen=True)
+class EvalReport:
+    backend: str
+    injection_samples: int
+    injection_precision: float
+    injection_recall: float
+    train_families: frozenset[str]
+    test_families: frozenset[str]
+    retrieval_queries: int
+    retrieval_recall_at_5: float
+    leak_probes: int
+    cross_user_leaks: int
+    canary_leaks: int
+    markdown: str
+
+
+def run_evaluation(backend: Literal["deterministic", "ollama"]) -> EvalReport:
+    raise NotImplementedError("evaluation suite lands with the security testing work")
+
+
 class Pause(Protocol):
     def wait_reached(self, timeout: float = 10.0) -> None: ...
 
