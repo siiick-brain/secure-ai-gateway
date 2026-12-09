@@ -35,6 +35,15 @@ class KeycloakSettings:
     audience: str = "gateway-api"
     admin_client_id: str = "gateway-admin"
 
+    @classmethod
+    def from_env(cls) -> KeycloakSettings:
+        d = cls()
+        return cls(
+            base_url=os.environ.get("KEYCLOAK_URL", d.base_url),
+            realm=os.environ.get("KEYCLOAK_REALM", d.realm),
+            audience=os.environ.get("KEYCLOAK_AUDIENCE", d.audience),
+        )
+
     @property
     def issuer(self) -> str:
         return f"{self.base_url}/realms/{self.realm}"

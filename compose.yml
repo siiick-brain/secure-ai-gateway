@@ -44,6 +44,37 @@ services:
         condition: service_healthy
     entrypoint: ["python", "-m", "pytest", "-p", "no:cacheprovider"]
 
+  # The gateway itself. Opt in with --profile app so a plain `docker compose up`
+  # keeps starting only the backing services. It refuses to start until
+  # GATEWAY_KEY_PROVIDER and GATEWAY_AUDIT_SIGNER name app.<module>:<factory>
+  # implementations; there is no in-memory key or signer to fall back to.
+  gateway:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    user: "10001"
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    environment:
+      PGHOST: postgres
+      PGPASSWORD_FILE: /run/secrets/postgres_password
+      KEYCLOAK_URL: http://keycloak:8080
+      GATEWAY_KEY_PROVIDER: ${GATEWAY_KEY_PROVIDER:-}
+      GATEWAY_AUDIT_SIGNER: ${GATEWAY_AUDIT_SIGNER:-}
+    secrets: [postgres_password, hsm_user_pin]
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+
 secrets:
   keycloak_admin_password:
     file: ./secrets/keycloak_admin_password

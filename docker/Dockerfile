@@ -26,3 +26,15 @@ COPY migrations ./migrations
 COPY alembic.ini ./
 
 USER gateway
+EXPOSE 8000
+
+# Liveness only: /healthz touches no dependency. Uses the interpreter already in
+# the image so no curl or wget is added to the attack surface.
+HEALTHCHECK --interval=10s --timeout=3s --start-period=20s --retries=3 \
+    CMD ["python", "-c", "import sys, urllib.request; r = urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2); sys.exit(r.status != 200)"]
+
+# Each worker is a separate process. Revocation, grants, audit and rate limits
+# live in PostgreSQL, so the worker count changes throughput, not policy.
+# serve() checks the key provider and signer before forking workers, so a
+# misconfigured container exits instead of respawning workers.
+CMD ["python", "-m", "app.main"]

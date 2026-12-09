@@ -4,6 +4,8 @@ No postponed annotations here: FastAPI reads the route signatures at definition
 time, and the user dependency is a local of create_app.
 """
 
+import importlib
+import os
 import uuid
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
@@ -12,13 +14,25 @@ from typing import Annotated, Any
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy import Engine, create_engine
 from starlette.concurrency import run_in_threadpool
 
-from app.agent.graph import GatewayAgent
+from app.agent.fake_model import FakeChatModel
+from app.agent.graph import AgentDeps, GatewayAgent
+from app.audit.signing import Signer
+from app.audit.sink import PgAuditSink
 from app.auth.dependencies import TokenValidatorLike, user_dependency
-from app.config import RateLimitSettings
+from app.auth.revocation import PgRevocationStore
+from app.auth.tokens import TokenValidator
+from app.config import KeycloakSettings, RateLimitSettings, database_url
+from app.contracts.guard import ChatModel
 from app.contracts.identity import RevocationStore, UserContext
-from app.db.ratelimit import RateLimiter, RateLimiterUnavailable
+from app.contracts.keys import KeyProvider
+from app.db.ratelimit import PgRateLimiter, RateLimiter, RateLimiterUnavailable
+from app.guards.classifier import PhraseClassifier
+from app.rag.embeddings import HashEmbedder
+from app.rag.grants import PgAuthorizer
+from app.rag.retriever import PgRetriever
 from app.schemas.api import Citation, ErrorResponse, QueryRequest, QueryResponse
 
 _ERRORS = {
@@ -39,10 +53,14 @@ class Gateway:
     validator: TokenValidatorLike
     revocations: RevocationStore
     agent: GatewayAgent
-    # None turns limiting off, for test stacks that predate the limiter. A
-    # deployed gateway always passes one.
+    # None turns limiting off. Only test stacks that predate the limiter build a
+    # Gateway without one; build_gateway always sets it.
     limiter: RateLimiter | None = None
     limits: RateLimitSettings = field(default_factory=RateLimitSettings)
+
+
+class ProductionConfigError(RuntimeError):
+    """A required production dependency is missing. The process must not start."""
 
 
 def _error(request: Request, status: int, headers: Mapping[str, str] | None = None) -> JSONResponse:
@@ -135,3 +153,102 @@ def create_app(gateway: Gateway) -> FastAPI:
         )
 
     return app
+
+
+# -- production wiring ---------------------------------------------------------
+
+
+def build_gateway(
+    *,
+    keys: KeyProvider | None,
+    signer: Signer | None,
+    engine: Engine | None = None,
+    keycloak: KeycloakSettings | None = None,
+    limits: RateLimitSettings | None = None,
+    model: ChatModel | None = None,
+) -> Gateway:
+    """Assemble the production Gateway.
+
+    The key provider and audit signer are required. There is deliberately no
+    in-memory fallback: a gateway with a process-local key would write records no
+    other worker can read and audit entries no verifier can check.
+    """
+    if keys is None:
+        raise ProductionConfigError("a KeyProvider is required")
+    if signer is None:
+        raise ProductionConfigError("an audit Signer is required")
+    engine = engine or create_engine(database_url(), pool_pre_ping=True)
+    limits = limits or RateLimitSettings.from_env()
+    agent = GatewayAgent(
+        AgentDeps(
+            retriever=PgRetriever(engine, HashEmbedder(), keys),
+            authorizer=PgAuthorizer(engine),
+            # The deterministic model is the only one in the tree and makes no
+            # outbound calls. A hosted or local model is passed in here once wired.
+            model=model or FakeChatModel(),
+            classifier=PhraseClassifier(),
+            audit=PgAuditSink(engine, signer),
+            digest=keys.audit_digest,
+        )
+    )
+    return Gateway(
+        validator=TokenValidator(keycloak or KeycloakSettings.from_env()),
+        revocations=PgRevocationStore(engine),
+        agent=agent,
+        limiter=PgRateLimiter(engine, limits.window_seconds),
+        limits=limits,
+    )
+
+
+def _load_component(variable: str) -> Any:
+    """Build a component from a zero-argument factory named as module:attribute.
+
+    Only modules under app. are accepted, so a misconfigured environment cannot
+    pull a test double such as an ephemeral key provider into production.
+    """
+    spec = os.environ.get(variable)
+    if not spec:
+        raise ProductionConfigError(f"{variable} is not set")
+    module_name, _, attr = spec.partition(":")
+    if not module_name.startswith("app.") or not attr:
+        raise ProductionConfigError(f"{variable} must name app.<module>:<factory>")
+    try:
+        factory = getattr(importlib.import_module(module_name), attr)
+    except (ImportError, AttributeError) as exc:
+        raise ProductionConfigError(f"{variable} does not resolve") from exc
+    return factory()
+
+
+def app_from_environment() -> FastAPI:
+    """Uvicorn factory for the container (uvicorn --factory)."""
+    gateway = build_gateway(
+        keys=_load_component("GATEWAY_KEY_PROVIDER"),
+        signer=_load_component("GATEWAY_AUDIT_SIGNER"),
+    )
+    return create_app(gateway)
+
+
+def serve() -> None:
+    """Container entry point.
+
+    The components are resolved once in the supervisor before any worker starts.
+    Without this, uvicorn respawns each worker that fails the same check forever
+    and the container never exits.
+    """
+    import uvicorn
+
+    _load_component("GATEWAY_KEY_PROVIDER")
+    _load_component("GATEWAY_AUDIT_SIGNER")
+    uvicorn.run(
+        "app.main:app_from_environment",
+        factory=True,
+        host=os.environ.get("GATEWAY_HOST", "0.0.0.0"),  # noqa: S104  # container port, published to loopback
+        port=int(os.environ.get("GATEWAY_PORT", "8000")),
+        workers=int(os.environ.get("GATEWAY_WORKERS", "2")),
+        server_header=False,
+        access_log=False,
+    )
+
+
+if __name__ == "__main__":
+    serve()
