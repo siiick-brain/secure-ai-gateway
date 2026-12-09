@@ -15,3 +15,6 @@ Each security contract in `docs/contracts/` has acceptance tests. `scripts/contr
 | C3 | tests/contract/test_c3_retriever.py | test_grant_removed_during_paused_reingestion_reaches_no_model_input |
 | C3 | tests/contract/test_c3_retriever.py | test_zero_hits_and_policy_failure_differ_only_in_audit |
 | C3 | tests/contract/test_c3_retriever.py | test_confirmed_revocation_is_denied_and_unreadable_store_is_policy_failure |
+| C4 | tests/contract/test_c4_retrieval_plan.py | test_forbidden_nearest_match_never_reaches_model |
+| C4 | tests/contract/test_c4_retrieval_plan.py | test_ann_recall_at_5_matches_exact_authorized_search |
+| C4 | tests/contract/test_c4_retrieval_plan.py | test_retrieval_latency_budget_on_100k_fixture |

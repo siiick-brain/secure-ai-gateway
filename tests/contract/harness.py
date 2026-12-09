@@ -36,6 +36,22 @@ class GatewayResponse:
     body: bytes
 
 
+@dataclass(frozen=True)
+class SelectivityResult:
+    eligible_chunks: int
+    queries: int
+    recall_at_5: float
+    p50_ms: float
+    p95_ms: float
+
+
+def run_retrieval_benchmark() -> list[SelectivityResult]:
+    """Load the 100k-chunk fixture from docs/contracts/C4 and measure every
+    selectivity level. Recall is against exact search over the user's
+    authorized rows; latency is measured in a separate pass."""
+    raise NotImplementedError("benchmark lands with the retrieval implementation")
+
+
 class Pause(Protocol):
     def wait_reached(self, timeout: float = 10.0) -> None: ...
 
