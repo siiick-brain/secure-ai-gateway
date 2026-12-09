@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 jobs:
-  lint:
+  ruff:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -19,9 +19,9 @@ jobs:
       - run: pip install --require-hashes -r requirements.lock && pip install --no-deps -e .
       - run: ruff check .
       - run: ruff format --check .
-      - run: mypy
 
-  unit:
+  mypy:
+    # strict = true comes from pyproject.toml.
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -29,7 +29,41 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install --require-hashes -r requirements.lock && pip install --no-deps -e .
-      - run: pytest -m "not integration and not contract"
+      - run: mypy
+
+  secrets-scan:
+    # Offline: scans tracked files with scripts/secret_scan.py, no download.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python scripts/secret_scan.py
+
+  tests:
+    # Unit and integration tests with coverage, inside the gateway image and
+    # against the Compose services. Contract tests run in contract-gate, which
+    # fails on anything not passing; here they would only repeat that.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Create throwaway service secrets
+        run: python scripts/dev_secrets.py
+      - run: docker compose --profile test build tests
+      - run: docker compose up --wait
+      - name: Pytest with coverage
+        # No fail-under yet; the threshold is raised once the components land.
+        # The checkout is owned by the runner user, not uid 10001, so git inside
+        # the container needs it marked safe for the ownership and secret tests.
+        run: >-
+          docker compose --profile test run --rm -e COVERAGE_FILE=/tmp/.coverage
+          -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/src
+          tests
+          -m "not contract" --cov=app --cov-report=term-missing
 
   contract-gate:
     # Runs every registered acceptance test against isolated local services.
@@ -67,3 +101,8 @@ jobs:
           fail-on-cache-miss: true
       - name: Scan the lockfile offline
         run: OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY="$HOME/.security-db/osv" ~/.security-db/bin/osv-scanner scan --offline-vulnerabilities -L requirements.txt:requirements.lock
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Check the cached pip-audit report
+        run: python scripts/pip_audit_report.py ~/.security-db/pip-audit

@@ -33,6 +33,18 @@ jobs:
           export OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY="$HOME/.security-db/osv"
           ~/.security-db/bin/osv-scanner scan --offline-vulnerabilities --download-offline-databases \
             -L requirements.txt:requirements.lock || true
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Run pip-audit against the lockfile
+        # pip-audit has no offline mode, so it runs here and its JSON report is
+        # cached with the lockfile digest it was produced for.
+        run: |
+          pip install --require-hashes -r requirements.lock
+          mkdir -p ~/.security-db/pip-audit
+          sha256sum requirements.lock | cut -d' ' -f1 > ~/.security-db/pip-audit/lock.sha256
+          pip-audit --disable-pip --no-deps -r requirements.lock \
+            --format json -o ~/.security-db/pip-audit/report.json || true
       - id: stamp
         run: echo "date=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
