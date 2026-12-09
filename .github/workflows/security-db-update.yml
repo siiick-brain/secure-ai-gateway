@@ -1,0 +1,41 @@
+name: security-db-update
+
+# Fetches the advisory database and scanner binaries into the Actions cache.
+# This is the only workflow that reaches advisory sources; test and audit
+# jobs restore the snapshot and run offline.
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  OSV_SCANNER_VERSION: v2.7.1
+
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Download osv-scanner and verify its checksum
+        run: |
+          mkdir -p ~/.security-db/bin
+          base="https://github.com/google/osv-scanner/releases/download/${OSV_SCANNER_VERSION}"
+          curl -fsSLo osv-scanner_linux_amd64 "$base/osv-scanner_linux_amd64"
+          curl -fsSLo checksums.txt "$base/osv-scanner_SHA256SUMS"
+          grep ' osv-scanner_linux_amd64$' checksums.txt | sha256sum -c -
+          install -m 0755 osv-scanner_linux_amd64 ~/.security-db/bin/osv-scanner
+      - name: Populate the PyPI advisory snapshot
+        run: |
+          export OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY="$HOME/.security-db/osv"
+          ~/.security-db/bin/osv-scanner scan --offline-vulnerabilities --download-offline-databases \
+            -L requirements.txt:requirements.lock || true
+      - id: stamp
+        run: echo "date=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.security-db
+          key: security-db-${{ steps.stamp.outputs.date }}

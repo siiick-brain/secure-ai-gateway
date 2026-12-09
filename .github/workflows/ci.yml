@@ -1,0 +1,63 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install --require-hashes -r requirements.lock && pip install --no-deps -e .
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy
+
+  unit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install --require-hashes -r requirements.lock && pip install --no-deps -e .
+      - run: pytest -m "not integration and not contract"
+
+  contract-gate:
+    # Runs every registered acceptance test against isolated local services.
+    # A missing, skipped or expected-failure test fails this job.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install --require-hashes -r requirements.lock && pip install --no-deps -e .
+      - name: Create throwaway service secrets
+        run: mkdir -p secrets && openssl rand -hex 24 > secrets/postgres_password
+      - run: docker compose up --wait
+      - run: python scripts/contract_gate.py
+
+  dependency-audit:
+    # Uses the advisory database cached by security-db-update.yml. This job
+    # never downloads advisories itself, so its result is reproducible for
+    # the cached snapshot and fails if no snapshot exists.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.security-db
+          key: security-db-
+          restore-keys: security-db-
+          fail-on-cache-miss: true
+      - name: Scan the lockfile offline
+        run: OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY="$HOME/.security-db/osv" ~/.security-db/bin/osv-scanner scan --offline-vulnerabilities -L requirements.txt:requirements.lock

@@ -1,0 +1,26 @@
+# Local services for development and the integration suite. Each component
+# adds its own services through a compose.<component>.yml fragment listed
+# under include, so this file stays the single entry point.
+name: secure-ai-gateway
+
+include: []
+
+services:
+  postgres:
+    # pgvector 0.8.0 is the first release with iterative index scans, which
+    # the filtered retrieval query relies on (see docs/contracts/C4).
+    image: pgvector/pgvector:0.8.0-pg17
+    environment:
+      POSTGRES_DB: gateway
+      POSTGRES_USER: gateway_owner
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [postgres_password]
+    ports: ["127.0.0.1:5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gateway_owner -d gateway"]
+      interval: 2s
+      retries: 30
+
+secrets:
+  postgres_password:
+    file: ./secrets/postgres_password
