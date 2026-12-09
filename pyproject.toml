@@ -1,0 +1,65 @@
+[project]
+name = "secure-ai-gateway"
+version = "0.1.0"
+description = "RAG gateway that answers questions over synthetic healthcare records using only the records the caller may read."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "sqlalchemy>=2.0",
+    "alembic",
+    "psycopg[binary]",
+    "pgvector",
+    "pydantic>=2",
+    "pyjwt[crypto]",
+    "httpx",
+    "cryptography",
+    "python-pkcs11",
+    "langchain-core",
+    "langgraph",
+    "scikit-learn",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "pytest-cov",
+    "ruff",
+    "mypy",
+    "pip-audit",
+]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "BLE", "DTZ", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+packages = ["app", "tests"]
+
+[[tool.mypy.overrides]]
+module = ["pgvector.*", "pkcs11.*", "sklearn.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "contract: acceptance test registered in docs/contract-tests.md",
+    "integration: needs the Compose services (PostgreSQL with pgvector, Keycloak)",
+]
+xfail_strict = true
