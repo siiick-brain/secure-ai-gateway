@@ -1,0 +1,79 @@
+"""Seam between the contract tests and the running gateway.
+
+The tests drive a real stack: gateway workers, PostgreSQL with pgvector, Keycloak,
+the deterministic fake model and fake embeddings. Each worker is a separate process
+or thread with its own database connections, so "another worker" means a second
+code path that shares only the database, as in production.
+
+stack() raises NotImplementedError until the end-to-end flow lands.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
+from typing import Any, Literal, Protocol
+
+PausePoint = Literal[
+    "before_dispatch",
+    "generation",
+    "validate_output",
+    "before_release",
+    "record_release",
+    "reingest_midway",
+    "key_rotation_midway",
+]
+Service = Literal["revocation_store", "policy_store", "audit_sink", "keycloak_logout"]
+
+
+@dataclass(frozen=True)
+class GatewayResponse:
+    status: int
+    answer: str | None
+    citations: tuple[str, ...]
+    body: bytes
+
+
+class Pause(Protocol):
+    def wait_reached(self, timeout: float = 10.0) -> None: ...
+
+    def release(self) -> None: ...
+
+
+class PendingRequest(Protocol):
+    request_id: str
+
+    def result(self, timeout: float = 30.0) -> GatewayResponse: ...
+
+
+class Worker(Protocol):
+    name: str
+
+    def ask(self, user: str, question: str) -> PendingRequest: ...
+
+    def revoke_grant(self, document_id: str, principal: str) -> None: ...
+
+    def deprovision_user(self, user: str) -> None: ...
+
+
+class Stack(Protocol):
+    def worker(self, name: str) -> Worker: ...
+
+    def seed_document(
+        self, document_id: str, text: str, *, tenant: str, readers: tuple[str, ...]
+    ) -> None: ...
+
+    def pause_at(self, point: PausePoint) -> Pause: ...
+
+    def captured_model_inputs(self, request_id: str) -> list[str]: ...
+
+    def audit_events(self, request_id: str) -> list[dict[str, Any]]: ...
+
+    def break_service(self, service: Service) -> None: ...
+
+
+@contextmanager
+def stack() -> Iterator[Stack]:
+    raise NotImplementedError("contract stack lands with the end-to-end authorization flow")
+    yield  # pragma: no cover

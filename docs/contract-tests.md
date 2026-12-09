@@ -1,0 +1,11 @@
+# Contract acceptance tests
+
+Each security contract in `docs/contracts/` has acceptance tests. `scripts/contract_gate.py` runs every test listed here and fails if any is missing, skipped, marked as an expected failure or failing. A test in this table changes only through a contract commit.
+
+| Contract | Test path | Test name |
+|---|---|---|
+| C1 | tests/contract/test_c1_revocation.py | test_revocation_before_dispatch_keeps_document_out_of_prompt |
+| C1 | tests/contract/test_c1_revocation.py | test_revocation_during_generation_withholds_answer |
+| C1 | tests/contract/test_c1_revocation.py | test_revocation_during_output_validation_withholds_answer |
+| C1 | tests/contract/test_c1_revocation.py | test_deprovisioned_user_with_valid_token_is_rejected_on_next_request |
+| C1 | tests/contract/test_c1_revocation.py | test_revocation_store_outage_fails_closed |
