@@ -28,11 +28,15 @@ def _url() -> URL:
 
 
 def run() -> None:
-    engine = create_engine(_url())
+    # Callers such as the integration suite pass a URL for a scratch database.
+    url = context.config.attributes.get("url") or _url()
+    engine = create_engine(url)
     with engine.connect() as conn:
         context.configure(connection=conn, target_metadata=Base.metadata)
         with context.begin_transaction():
             context.run_migrations()
+    # Release pooled connections so a migrated database can serve as a template.
+    engine.dispose()
 
 
 run()

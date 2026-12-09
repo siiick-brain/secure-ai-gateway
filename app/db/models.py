@@ -45,7 +45,11 @@ def _created() -> Mapped[datetime]:
 
 class User(Base):
     __tablename__ = "users"
-    __table_args__ = (UniqueConstraint("tenant", "user_name"),)
+    # external_id holds the IdP subject; tokens are matched to users through it.
+    __table_args__ = (
+        UniqueConstraint("tenant", "user_name"),
+        UniqueConstraint("tenant", "external_id", name="users_tenant_external_id_key"),
+    )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
     tenant: Mapped[str] = mapped_column(String(64))
