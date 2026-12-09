@@ -26,6 +26,12 @@ class KeycloakTestRealm:
         self._tokens: dict[str, tuple[float, str]] = {}
         self._lock = threading.Lock()
         self._http = httpx.Client(timeout=10.0)
+        # Several test sessions can share one Keycloak. A per-session suffix keeps
+        # one session's password resets from invalidating another's users.
+        self._suffix = secrets.token_hex(4)
+
+    def username(self, name: str) -> str:
+        return f"{name}-{self._suffix}"
 
     def _admin_headers(self) -> dict[str, str]:
         resp = self._http.post(
@@ -50,17 +56,15 @@ class KeycloakTestRealm:
             if username in self._subjects:
                 return self._subjects[username]
             headers = self._admin_headers()
-            found = self._http.get(
-                self._admin("/users"),
-                params={"username": username, "exact": "true"},
-                headers=headers,
-            ).json()
+            login = self.username(username)
+            query = {"username": login, "exact": "true"}
+            found = self._http.get(self._admin("/users"), params=query, headers=headers).json()
             if not found:
                 self._http.post(
                     self._admin("/users"),
                     headers=headers,
                     json={
-                        "username": username,
+                        "username": login,
                         "enabled": True,
                         "firstName": username.title(),
                         "lastName": "Synthetic",
@@ -68,11 +72,7 @@ class KeycloakTestRealm:
                         "groups": ["members"],
                     },
                 ).raise_for_status()
-                found = self._http.get(
-                    self._admin("/users"),
-                    params={"username": username, "exact": "true"},
-                    headers=headers,
-                ).json()
+                found = self._http.get(self._admin("/users"), params=query, headers=headers).json()
             subject = str(found[0]["id"])
             password = secrets.token_urlsafe(24)
             self._http.put(
@@ -94,7 +94,7 @@ class KeycloakTestRealm:
                 data={
                     "grant_type": "password",
                     "client_id": TEST_CLIENT_ID,
-                    "username": username,
+                    "username": self.username(username),
                     "password": self._passwords[username],
                     "scope": "openid",
                 },
