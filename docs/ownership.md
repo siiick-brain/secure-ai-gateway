@@ -36,7 +36,7 @@ Work is split into six workstreams. Each path below has exactly one owner. A pat
 | `.github/` | platform | Workflows |
 | `docs/` | platform | `docs/contracts/`, `docs/contract-tests.md` and `docs/scim-subset.md` change only through contract commits |
 | `scripts/` | platform | |
-| `tests/contract/`, `tests/e2e/`, `tests/conftest.py`, `tests/test_ownership.py` | platform | Acceptance tests change only through contract commits |
+| `tests/contract/`, `tests/e2e/`, `tests/platform/`, `tests/conftest.py`, `tests/test_ownership.py` | platform | Acceptance tests change only through contract commits |
 | `README.md`, `SECURITY.md` | platform | |
 
 The platform workstream is the integration owner: migrations, `pyproject.toml`, the root Compose file and the wiring in `app/main.py`.
