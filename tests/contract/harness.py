@@ -103,6 +103,10 @@ class Worker(Protocol):
 
     def deprovision_user(self, user: str) -> None: ...
 
+    def rotate_keys(self) -> Task:
+        """Start KEK rotation: create the next version and re-wrap every data key."""
+        ...
+
     def reingest(self, document_id: str, text: str) -> Task:
         """Start ingesting a new revision of the document in the background."""
         ...
@@ -150,6 +154,23 @@ class Stack(Protocol):
         ...
 
     def executed_tools(self, request_id: str) -> list[str]: ...
+
+    def restart_gateway(self) -> None:
+        """Kill every gateway worker and background job without a clean shutdown,
+        then start them again."""
+        ...
+
+    def find_plaintext(self, text: str) -> dict[str, int]:
+        """Count occurrences of text in each store: every database table, gateway
+        and service logs, the audit checkpoint file, temp directories, the SoftHSM
+        token directory and the model input capture."""
+        ...
+
+    def hsm_pins(self) -> tuple[str, str]:
+        """The SO and user PINs the stack was started with, read from the secret files."""
+        ...
+
+    def kek_versions_in_use(self) -> set[int]: ...
 
     def scim(
         self, method: str, path: str, body: dict[str, Any] | None = None, *, tenant: str = "t1"

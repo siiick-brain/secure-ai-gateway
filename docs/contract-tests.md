@@ -33,3 +33,5 @@ Each security contract in `docs/contracts/` has acceptance tests. `scripts/contr
 | C7 | tests/contract/test_c7_eval_floors.py | test_report_lists_counts_and_leaks |
 | C8 | tests/contract/test_c8_delivery.py | test_end_to_end_flow_links_model_input_decision_and_audit |
 | C8 | tests/contract/test_c8_delivery.py | test_first_milestone_restricted_best_match_and_mid_generation_revoke |
+| D1 | tests/contract/test_d1_encryption.py | test_distinctive_phrase_appears_only_in_permitted_stores |
+| D1 | tests/contract/test_d1_encryption.py | test_interrupted_rotation_recovers_and_documents_stay_readable |
