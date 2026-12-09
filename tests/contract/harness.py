@@ -5,7 +5,10 @@ the deterministic fake model and fake embeddings. Each worker is a separate proc
 or thread with its own database connections, so "another worker" means a second
 code path that shares only the database, as in production.
 
-stack() raises NotImplementedError until the end-to-end flow lands.
+The protocol below is what the tests may use. tests/contract/stack_impl.py
+implements it; operations that belong to one component (SCIM, the audit verifier,
+key rotation, the evaluation suite) are delegated to that component's
+tests/<component>/contract_support.py.
 """
 
 from __future__ import annotations
@@ -50,12 +53,16 @@ def run_retrieval_benchmark() -> list[SelectivityResult]:
     """Load the 100k-chunk fixture from docs/contracts/C4 and measure every
     selectivity level. Recall is against exact search over the user's
     authorized rows; latency is measured in a separate pass."""
-    raise NotImplementedError("benchmark lands with the retrieval implementation")
+    from tests.rag.contract_support import run_benchmark
+
+    return run_benchmark()
 
 
 def citation_support(claim: str, passages: list[str]) -> bool:
     """Offline citation support evaluator from the evaluation suite."""
-    raise NotImplementedError("citation support evaluation lands with the evaluation suite")
+    from tests.security.contract_support import citation_support as judge
+
+    return judge(claim, passages)
 
 
 @dataclass(frozen=True)
@@ -75,7 +82,9 @@ class EvalReport:
 
 
 def run_evaluation(backend: Literal["deterministic", "ollama"]) -> EvalReport:
-    raise NotImplementedError("evaluation suite lands with the security testing work")
+    from tests.security.contract_support import run_evaluation as run
+
+    return run(backend)
 
 
 class Pause(Protocol):
@@ -181,5 +190,10 @@ class Stack(Protocol):
 
 @contextmanager
 def stack() -> Iterator[Stack]:
-    raise NotImplementedError("contract stack lands with the end-to-end authorization flow")
-    yield  # pragma: no cover
+    from tests.contract.stack_impl import close_stack, open_stack
+
+    impl = open_stack()
+    try:
+        yield impl  # type: ignore[misc]
+    finally:
+        close_stack(impl)
