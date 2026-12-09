@@ -25,6 +25,7 @@ PausePoint = Literal[
     "reingest_midway",
     "key_rotation_midway",
 ]
+TamperAction = Literal["edit", "delete", "reorder", "delete_checkpointed_tail"]
 Service = Literal["revocation_store", "policy_store", "audit_sink", "keycloak_logout"]
 
 
@@ -96,6 +97,25 @@ class Stack(Protocol):
     def audit_events(self, request_id: str) -> list[dict[str, Any]]: ...
 
     def break_service(self, service: Service) -> None: ...
+
+    def audit_append_concurrently(
+        self, tenant: str, appenders: int, entries_each: int, *, roll_back_one: bool
+    ) -> None:
+        """Run appenders in parallel transactions. With roll_back_one, one
+        transaction rolls back after taking the chain head and the others resume."""
+        ...
+
+    def checkpoint_audit(self, tenant: str) -> None: ...
+
+    def tamper_audit(self, tenant: str, action: TamperAction) -> None:
+        """Modify the audit table directly with owner rights, bypassing the sink."""
+        ...
+
+    def verify_audit(self, tenant: str) -> list[str]:
+        """Run the verification CLI. Returns its findings, empty when intact."""
+        ...
+
+    def raw_audit_rows(self, tenant: str) -> list[bytes]: ...
 
     def scim(
         self, method: str, path: str, body: dict[str, Any] | None = None, *, tenant: str = "t1"

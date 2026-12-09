@@ -18,3 +18,8 @@ Each security contract in `docs/contracts/` has acceptance tests. `scripts/contr
 | C4 | tests/contract/test_c4_retrieval_plan.py | test_forbidden_nearest_match_never_reaches_model |
 | C4 | tests/contract/test_c4_retrieval_plan.py | test_ann_recall_at_5_matches_exact_authorized_search |
 | C4 | tests/contract/test_c4_retrieval_plan.py | test_retrieval_latency_budget_on_100k_fixture |
+| C5 | tests/contract/test_c5_audit.py | test_concurrent_appenders_with_rollback_form_one_chain |
+| C5 | tests/contract/test_c5_audit.py | test_tampering_is_detected |
+| C5 | tests/contract/test_c5_audit.py | test_deleting_checkpointed_tail_is_detected |
+| C5 | tests/contract/test_c5_audit.py | test_audit_sink_failure_before_release_withholds_answer |
+| C5 | tests/contract/test_c5_audit.py | test_audit_entries_hold_no_prompt_or_record_text |
