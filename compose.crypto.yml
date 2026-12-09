@@ -1,0 +1,50 @@
+# SoftHSM token volume, one-shot token initialization and the audit
+# checkpointer. The checkpoint volume is mounted by the checkpointer only, so a
+# compromised gateway cannot rewrite the external copy of the checkpoints.
+x-crypto-image: &crypto-image
+  build:
+    context: .
+    dockerfile: docker/Dockerfile
+  user: "10001"
+
+services:
+  softhsm-init:
+    <<: *crypto-image
+    profiles: ["crypto"]
+    entrypoint: ["sh", "/etc/gateway/softhsm/init-token.sh"]
+    environment:
+      HSM_TOKEN_DIR: /var/lib/softhsm/tokens
+      HSM_TOKEN_LABEL: gateway
+      SOFTHSM2_CONF: /etc/gateway/softhsm/softhsm2.conf
+    volumes:
+      - softhsm-tokens:/var/lib/softhsm/tokens
+      - ./infra/softhsm:/etc/gateway/softhsm:ro
+    secrets: [hsm_so_pin, hsm_user_pin]
+    network_mode: none
+
+  checkpointer:
+    <<: *crypto-image
+    profiles: ["crypto"]
+    entrypoint: ["python", "-m", "app.audit.checkpointer"]
+    restart: unless-stopped
+    environment:
+      PGHOST: postgres
+      PGPASSWORD_FILE: /run/secrets/postgres_password
+      HSM_TOKEN_LABEL: gateway
+      SOFTHSM2_CONF: /etc/gateway/softhsm/softhsm2.conf
+      AUDIT_CHECKPOINT_FILE: /var/lib/audit-checkpoints/checkpoints.jsonl
+    volumes:
+      - softhsm-tokens:/var/lib/softhsm/tokens
+      - audit-checkpoints:/var/lib/audit-checkpoints
+      - ./infra/softhsm:/etc/gateway/softhsm:ro
+    tmpfs: [/tmp]
+    secrets: [hsm_user_pin, postgres_password]
+    depends_on:
+      softhsm-init:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+
+volumes:
+  softhsm-tokens:
+  audit-checkpoints:
