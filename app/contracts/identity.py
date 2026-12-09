@@ -7,7 +7,6 @@ did not check.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol
@@ -28,15 +27,9 @@ class UserContext:
 
 
 class IdentityError(Exception):
-    """The token or its claims cannot produce a UserContext. Maps to 401."""
-
-
-def user_context_from_claims(claims: Mapping[str, object]) -> UserContext:
-    """Build a UserContext from claims that already passed signature, issuer,
-    audience and expiry checks. A missing or malformed groups claim raises
-    IdentityError: an empty group set must come from the IdP, never from a
-    default."""
-    raise NotImplementedError
+    """The token or its claims cannot produce a UserContext. Maps to 401. A token
+    without a groups claim raises this: an empty group set must come from the IdP,
+    never from a default."""
 
 
 class RevocationStoreUnavailable(Exception):
@@ -59,14 +52,15 @@ class DecisionPoint(StrEnum):
 
 class Recheck(StrEnum):
     ALLOW = "allow"
-    DENY = "deny"
+    USER_REVOKED = "user_revoked"
+    GRANT_REVOKED = "grant_revoked"
     UNKNOWN = "unknown"
 
 
 class Authorizer(Protocol):
     """Rechecks revocation and every source document grant at a decision point.
-    UNKNOWN means the store could not answer and is handled exactly like DENY
-    for the client, while the audit record keeps the difference."""
+    Every value other than ALLOW stops the request. The client sees one response
+    for all of them; the audit rule id records which one it was."""
 
     def recheck(
         self, user: UserContext, document_ids: frozenset[str], point: DecisionPoint

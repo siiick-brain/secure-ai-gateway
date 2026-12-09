@@ -2,7 +2,7 @@
 
 ## UserContext
 
-The HTTP layer validates the access token (signature against the Keycloak JWKS, issuer, audience, expiry) and turns its claims into a `UserContext` (`app/contracts/identity.py`). The object carries `user_id`, `tenant`, `groups` and `roles`. The retriever, the guard and the audit sink accept a `UserContext` and nothing else. No component below the HTTP layer receives the raw JWT or a claims dict.
+The HTTP layer validates the access token (signature against the Keycloak JWKS, issuer, audience, expiry) and turns its claims into a `UserContext` (type in `app/contracts/identity.py`, construction in `app/auth/`). The object carries `user_id`, `tenant`, `groups` and `roles`. The retriever, the guard and the audit sink accept a `UserContext` and nothing else. No component below the HTTP layer receives the raw JWT or a claims dict.
 
 A token without a `groups` claim is rejected with 401. A missing claim is treated as a broken token rather than as membership in no groups, because the second reading silently changes what the user can see if the IdP mapper breaks.
 
@@ -33,7 +33,7 @@ Each request has two decision points. At each one the gateway rechecks the user'
 | `before_dispatch` | After retrieval, immediately before chunks are placed in the model prompt | Model is not called |
 | `before_release` | After the buffered answer passes output validation, before the audit write and release | Answer and citations are withheld |
 
-A recheck that returns `UNKNOWN` (store unreachable) is handled as a denial. The client sees the same response for `DENY` and `UNKNOWN`; the audit record keeps the difference.
+A recheck returns `ALLOW`, `USER_REVOKED`, `GRANT_REVOKED` or `UNKNOWN` (store unreachable). Anything but `ALLOW` stops the request with the same client response. The audit rule id names the result, for example `authz_before_release.grant_revoked`.
 
 ## Acceptance tests
 
