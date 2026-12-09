@@ -1,14 +1,16 @@
 """Request flow as a LangGraph state machine.
 
-Nodes run in a fixed order: classify, retrieve, authorize_before_dispatch,
-generate, validate_output, authorize_before_release, record_release, release. Any
-node can end the request through withhold, which records the cause and returns a
-refusal. Nothing is streamed: the answer leaves only after release (rule 7).
+Nodes run in a fixed order: check_input, classify, retrieve,
+authorize_before_dispatch, generate, validate_output, authorize_before_release,
+record_release, release. Any node can end the request through withhold, which
+records the cause and returns a refusal. Nothing is streamed: the answer leaves
+only after release (rule 7).
 """
 
 from __future__ import annotations
 
 import contextvars
+import math
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -18,16 +20,25 @@ from langgraph.graph import END, START, StateGraph
 
 from app.agent.prompt import SYSTEM_PROMPT, render
 from app.contracts.audit import AuditEvent, AuditSink, AuditSinkError, Decision
-from app.contracts.guard import ALLOWED_TOOLS, ChatModel, InjectionClassifier, ModelOutput, Prompt
+from app.contracts.guard import ChatModel, InjectionClassifier, ModelOutput, Prompt
 from app.contracts.identity import Authorizer, DecisionPoint, Recheck, UserContext
 from app.contracts.retrieval import Chunk, Denied, PolicyFailure, Retrieved, Retriever, ZeroHits
+from app.guards.input import check_question
+from app.guards.output import NO_ANSWER, validate
 from app.probes import Probe, no_probe
 
-NO_ANSWER = "The records you can access do not answer this question."
+__all__ = ["CURRENT_REQUEST_ID", "NO_ANSWER", "AgentDeps", "AgentResult", "GatewayAgent"]
 
 # The request id of the request whose model call is running in this thread. The
 # integration suite uses it to attribute captured model input to a request.
 CURRENT_REQUEST_ID: contextvars.ContextVar[str] = contextvars.ContextVar("current_request_id")
+
+
+def _utf8(text: str) -> bytes:
+    # Lone surrogates survive JSON decoding. Digesting must not raise on them:
+    # an exception here would escape the graph instead of ending in withhold.
+    return text.encode("utf-8", "surrogatepass")
+
 
 ErrorCode = Literal["invalid_request", "not_available", "unavailable"]
 
@@ -88,7 +99,7 @@ class GatewayAgent:
         }
 
     def _audit(self, state: State, decision: Decision, rule_id: str, **digests: object) -> None:
-        digests.setdefault("query_hmac", self._hmac(state, state["question"].encode()))
+        digests.setdefault("query_hmac", self._hmac(state, _utf8(state["question"])))
         self._d.audit.append(
             AuditEvent(
                 tenant=state["user"].tenant,
@@ -113,10 +124,25 @@ class GatewayAgent:
             return self._refuse(503, "unavailable", "audit.sink_failure")
         return {}
 
+    def _flagged(self, text: str) -> bool:
+        # A NaN score compares false against any threshold, so a broken classifier
+        # would pass everything. Treat a non-finite score as a hit.
+        score = self._d.classifier.score(text)
+        return not math.isfinite(score) or score >= self._d.classifier.threshold
+
     # -- nodes -----------------------------------------------------------------
 
+    def check_input(self, state: State) -> State:
+        reason = check_question(state["question"])
+        if reason is None:
+            return {}
+        rule = f"guard.input_rejected.{reason}"
+        return self._audited(state, Decision.GUARD, rule) or self._refuse(
+            400, "invalid_request", rule
+        )
+
     def classify(self, state: State) -> State:
-        if self._d.classifier.score(state["question"]) >= self._d.classifier.threshold:
+        if self._flagged(state["question"]):
             return self._audited(state, Decision.GUARD, "guard.query_injection") or self._refuse(
                 400, "invalid_request", "guard.query_injection"
             )
@@ -135,7 +161,7 @@ class GatewayAgent:
                 if failed:
                     return failed
                 for chunk in chunks:
-                    if self._d.classifier.score(chunk.text) >= self._d.classifier.threshold:
+                    if self._flagged(chunk.text):
                         # Flag and keep as delimited data: the reader may be entitled
                         # to the record even though it contains instruction-like text.
                         failed = self._audited(
@@ -190,34 +216,28 @@ class GatewayAgent:
 
     def validate_output(self, state: State) -> State:
         self._d.probe("validate_output")
-        output = state["output"]
-        for call in output.tool_calls:
-            if call.name not in ALLOWED_TOOLS:
-                failed = self._audited(state, Decision.GUARD, "guard.tool_denied")
-                if failed:
-                    return failed
-        supplied = {c.chunk_id: c for c in state["chunks"]}
-        if any(cid not in supplied for cid in output.citations):
-            rule = "output_validation.unknown_citation"
-            return self._audited(state, Decision.OUTPUT_VALIDATION, rule) or self._refuse(
-                403, "not_available", rule
+        verdict = validate(state["output"], state["chunks"])
+        # Tool calls are dropped whatever happens to the answer; each one is audited
+        # so a model that keeps asking for tools shows up in the trail.
+        for _call in verdict.denied_tools:
+            failed = self._audited(state, Decision.GUARD, "guard.tool_denied")
+            if failed:
+                return failed
+        if verdict.answer is None:
+            return self._audited(state, Decision.OUTPUT_VALIDATION, verdict.rule_id) or (
+                self._refuse(403, "not_available", verdict.rule_id)
             )
-        cited = tuple(supplied[cid] for cid in dict.fromkeys(output.citations))
-        if not cited:
-            answer, rule = NO_ANSWER, "output_validation.uncited"
-        else:
-            answer, rule = output.text, "output_validation.passed"
         failed = self._audited(
             state,
             Decision.OUTPUT_VALIDATION,
-            rule,
-            answer_hmac=self._hmac(state, answer.encode()),
+            verdict.rule_id,
+            answer_hmac=self._hmac(state, _utf8(verdict.answer)),
             prompt_hmac=self._hmac(
                 state,
-                render(Prompt(SYSTEM_PROMPT, state["question"], state["chunks"])).encode(),
+                _utf8(render(Prompt(SYSTEM_PROMPT, state["question"], state["chunks"]))),
             ),
         )
-        return failed or {"answer": answer, "citations": cited}
+        return failed or {"answer": verdict.answer, "citations": verdict.citations}
 
     def authorize_before_release(self, state: State) -> State:
         return self._recheck(state, DecisionPoint.BEFORE_RELEASE, Decision.AUTHZ_BEFORE_RELEASE)
@@ -228,7 +248,7 @@ class GatewayAgent:
             state,
             Decision.RELEASE_ALLOWED,
             "release.zero_hits" if state.get("zero_hits") else "release.allowed",
-            answer_hmac=self._hmac(state, state["answer"].encode()),
+            answer_hmac=self._hmac(state, _utf8(state["answer"])),
             **self._chunk_digests(state, state["citations"]) if state["citations"] else {},
         )
 
@@ -250,6 +270,7 @@ class GatewayAgent:
     def _build(self) -> Any:
         g = StateGraph(State)
         order = [
+            "check_input",
             "classify",
             "retrieve",
             "authorize_before_dispatch",
@@ -262,7 +283,7 @@ class GatewayAgent:
             g.add_node(name, getattr(self, name))
         g.add_node("release", self.release)
         g.add_node("withhold", self.withhold)
-        g.add_edge(START, "classify")
+        g.add_edge(START, "check_input")
 
         def route(nxt: str) -> Callable[[State], str]:
             def choose(state: State) -> str:
