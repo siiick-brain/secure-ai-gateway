@@ -1,0 +1,22 @@
+# Optional local model server. Start it with --profile ollama; the default stack and
+# the test suite use the deterministic fake model and never reach this service.
+services:
+  ollama:
+    profiles: ["ollama"]
+    image: ollama/ollama:0.6.5
+    # No published port: only services on the Compose network can reach it, and
+    # it receives record text, so it should not listen on the host.
+    expose: ["11434"]
+    environment:
+      OLLAMA_HOST: 0.0.0.0:11434
+      # The gateway sends one request at a time per worker and never streams.
+      OLLAMA_NUM_PARALLEL: "1"
+    volumes:
+      - ollama_models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      retries: 60
+
+volumes:
+  ollama_models:
