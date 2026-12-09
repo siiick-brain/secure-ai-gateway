@@ -61,18 +61,22 @@ def main() -> int:
         if not report.is_file():
             print("pytest produced no report")
             return 1
-        results = {}
+        # A parametrized test reports one case per variant ("name[variant]").
+        # Every variant must pass.
+        results: dict[str, list[str]] = {}
         for case in ET.parse(report).getroot().iter("testcase"):  # noqa: S314
             outcome = "passed"
             for child in case:
                 if child.tag in {"failure", "error", "skipped"}:
                     outcome = child.tag
-            results[case.get("name")] = outcome
+            base = str(case.get("name", "")).split("[", 1)[0]
+            results.setdefault(base, []).append(outcome)
 
     for cid, path, name in rows:
-        outcome = results.get(name, "not run")
-        if outcome != "passed":
-            problems.append(f"{cid}: {path}::{name} {outcome}")
+        outcomes = results.get(name, ["not run"])
+        bad = sorted({o for o in outcomes if o != "passed"})
+        if bad:
+            problems.append(f"{cid}: {path}::{name} {','.join(bad)}")
     print("\n".join(problems) if problems else f"contract gate: {len(rows)} tests passed")
     return 1 if problems else 0
 
