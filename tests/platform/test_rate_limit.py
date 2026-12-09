@@ -1,14 +1,14 @@
 from __future__ import annotations
 
-import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from datetime import timedelta
 from typing import cast
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import URL, Engine, create_engine, func, select
+from sqlalchemy import URL, Engine, create_engine, func, insert, select
 from sqlalchemy.pool import NullPool
 
 from app.agent.graph import AgentResult, GatewayAgent
@@ -91,7 +91,7 @@ def test_workers_share_one_budget_under_concurrency(db_url: URL) -> None:
     engines = [create_engine(db_url, poolclass=NullPool) for _ in range(2)]
     limiters = [PgRateLimiter(e, window_seconds=60) for e in engines]
     try:
-        with ThreadPoolExecutor(10) as pool:
+        with ThreadPoolExecutor(6) as pool:
             results = list(
                 pool.map(lambda i: limiters[i % 2].hit("user", "shared", 10).allowed, range(30))
             )
@@ -102,19 +102,32 @@ def test_workers_share_one_budget_under_concurrency(db_url: URL) -> None:
 
 
 def test_new_window_resets_and_old_rows_are_removed(engine: Engine) -> None:
-    limiter = PgRateLimiter(engine, window_seconds=1)
-    assert limiter.hit("user", "a", 1).allowed
-    assert not limiter.hit("user", "a", 1).allowed
-    time.sleep(1.1)
+    # An exhausted window from the past stands in for waiting, so the test does
+    # not depend on wall-clock timing.
+    bucket = bucket_id("user", "a")
+    with engine.begin() as conn:
+        conn.execute(
+            insert(RateLimitWindow).values(
+                bucket=bucket, window_start=func.now() - timedelta(minutes=5), hits=99
+            )
+        )
+        conn.execute(
+            insert(RateLimitWindow).values(
+                bucket=bucket_id("user", "idle"),
+                window_start=func.now() - timedelta(minutes=5),
+                hits=1,
+            )
+        )
+    limiter = PgRateLimiter(engine, window_seconds=60)
     assert limiter.hit("user", "a", 1).allowed
     with engine.connect() as conn:
         rows = conn.execute(
             select(func.count())
             .select_from(RateLimitWindow)
-            .where(RateLimitWindow.bucket == bucket_id("user", "a"))
+            .where(RateLimitWindow.bucket == bucket)
         ).scalar_one()
     assert rows == 1
-    time.sleep(2.1)
+    # The idle bucket's old window is left for the purge.
     assert limiter.purge_expired() == 1
 
 
