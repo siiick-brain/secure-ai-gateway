@@ -20,6 +20,7 @@ from sqlalchemy import (
     Index,
     Integer,
     LargeBinary,
+    PrimaryKeyConstraint,
     String,
     UniqueConstraint,
     func,
@@ -251,3 +252,19 @@ class AuditCheckpoint(Base):
     key_id: Mapped[str] = mapped_column(String(64))
     signature: Mapped[str] = mapped_column(String(128))
     created_at: Mapped[datetime] = _created()
+
+
+class RateLimitWindow(Base):
+    """One fixed-window counter per bucket. Every gateway worker increments the
+    same row, so the limit holds across processes and hosts."""
+
+    __tablename__ = "rate_limit_windows"
+    __table_args__ = (
+        PrimaryKeyConstraint("bucket", "window_start", name="rate_limit_windows_pkey"),
+        CheckConstraint("hits > 0", name="rate_limit_windows_hits_positive"),
+    )
+
+    # SHA-256 of the scope and key, so the table holds no raw subject or address.
+    bucket: Mapped[str] = mapped_column(String(64))
+    window_start: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    hits: Mapped[int] = mapped_column(Integer)
