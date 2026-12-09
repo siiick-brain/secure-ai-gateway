@@ -38,6 +38,19 @@ def deprovision_user(
         revoke_in_session(session, user, reason)
         subject = user.external_id
 
+    logout_or_queue(engine, tenant, user_id, subject, sessions)
+
+
+def logout_or_queue(
+    engine: Engine,
+    tenant: str,
+    user_id: uuid.UUID,
+    subject: str | None,
+    sessions: SessionTerminator,
+) -> None:
+    """Step 2 and 3 of C1. Call only after the revocation has committed: a logout
+    before the commit would leave tokens minted in between usable if the local
+    write then failed."""
     if subject is None:
         return
     try:
