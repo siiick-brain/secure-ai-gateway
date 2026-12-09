@@ -23,3 +23,8 @@ Each security contract in `docs/contracts/` has acceptance tests. `scripts/contr
 | C5 | tests/contract/test_c5_audit.py | test_deleting_checkpointed_tail_is_detected |
 | C5 | tests/contract/test_c5_audit.py | test_audit_sink_failure_before_release_withholds_answer |
 | C5 | tests/contract/test_c5_audit.py | test_audit_entries_hold_no_prompt_or_record_text |
+| C6 | tests/contract/test_c6_guard.py | test_instruction_text_in_authorized_document_is_data_not_command |
+| C6 | tests/contract/test_c6_guard.py | test_citation_to_unsupplied_chunk_withholds_answer |
+| C6 | tests/contract/test_c6_guard.py | test_valid_citation_to_irrelevant_passage_fails_support_eval |
+| C6 | tests/contract/test_c6_guard.py | test_claim_supported_by_two_chunks_cites_both |
+| C6 | tests/contract/test_c6_guard.py | test_unanswerable_question_gets_no_answer_text_and_no_citations |

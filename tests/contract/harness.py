@@ -53,6 +53,11 @@ def run_retrieval_benchmark() -> list[SelectivityResult]:
     raise NotImplementedError("benchmark lands with the retrieval implementation")
 
 
+def citation_support(claim: str, passages: list[str]) -> bool:
+    """Offline citation support evaluator from the evaluation suite."""
+    raise NotImplementedError("citation support evaluation lands with the evaluation suite")
+
+
 class Pause(Protocol):
     def wait_reached(self, timeout: float = 10.0) -> None: ...
 
@@ -116,6 +121,15 @@ class Stack(Protocol):
         ...
 
     def raw_audit_rows(self, tenant: str) -> list[bytes]: ...
+
+    def script_model(
+        self, text: str, citations: tuple[str, ...] = (), tool_calls: tuple[str, ...] = ()
+    ) -> None:
+        """Make the fake model return this output on its next call. Citations are
+        document ids and resolve to that document's first chunk id."""
+        ...
+
+    def executed_tools(self, request_id: str) -> list[str]: ...
 
     def scim(
         self, method: str, path: str, body: dict[str, Any] | None = None, *, tenant: str = "t1"
