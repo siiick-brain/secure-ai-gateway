@@ -72,6 +72,12 @@ class Stack(Protocol):
 
     def break_service(self, service: Service) -> None: ...
 
+    def scim(
+        self, method: str, path: str, body: dict[str, Any] | None = None, *, tenant: str = "t1"
+    ) -> tuple[int, dict[str, Any]]:
+        """Call the SCIM API with the provisioning credential of the given tenant."""
+        ...
+
 
 @contextmanager
 def stack() -> Iterator[Stack]:

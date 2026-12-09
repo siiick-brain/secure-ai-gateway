@@ -9,3 +9,6 @@ Each security contract in `docs/contracts/` has acceptance tests. `scripts/contr
 | C1 | tests/contract/test_c1_revocation.py | test_revocation_during_output_validation_withholds_answer |
 | C1 | tests/contract/test_c1_revocation.py | test_deprovisioned_user_with_valid_token_is_rejected_on_next_request |
 | C1 | tests/contract/test_c1_revocation.py | test_revocation_store_outage_fails_closed |
+| C2 | tests/contract/test_c2_scim.py | test_scim_subset_supported_operations |
+| C2 | tests/contract/test_c2_scim.py | test_scim_subset_rejects_unsupported_filters |
+| C2 | tests/contract/test_c2_scim.py | test_scim_tenant_isolation |
