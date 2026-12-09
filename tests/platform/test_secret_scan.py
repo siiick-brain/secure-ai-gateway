@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import subprocess
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -44,4 +45,11 @@ def test_allow_marker_and_ordinary_code_pass() -> None:
 
 
 def test_repository_is_clean() -> None:
-    assert scanner.scan(scanner.tracked_files()) == []
+    # A linked worktree mounted into a container points at a gitdir on the host,
+    # so git cannot list files there. The secrets-scan CI job runs this on a
+    # normal checkout.
+    try:
+        files = scanner.tracked_files()
+    except subprocess.CalledProcessError:
+        pytest.skip("git cannot read this checkout")
+    assert scanner.scan(files) == []
