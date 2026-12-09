@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from typing import Any, Literal, Protocol
 
 PausePoint = Literal[
+    "retrieval_midway",
     "before_dispatch",
     "generation",
     "validate_output",
@@ -47,6 +48,10 @@ class PendingRequest(Protocol):
     def result(self, timeout: float = 30.0) -> GatewayResponse: ...
 
 
+class Task(Protocol):
+    def wait(self, timeout: float = 30.0) -> None: ...
+
+
 class Worker(Protocol):
     name: str
 
@@ -55,6 +60,10 @@ class Worker(Protocol):
     def revoke_grant(self, document_id: str, principal: str) -> None: ...
 
     def deprovision_user(self, user: str) -> None: ...
+
+    def reingest(self, document_id: str, text: str) -> Task:
+        """Start ingesting a new revision of the document in the background."""
+        ...
 
 
 class Stack(Protocol):

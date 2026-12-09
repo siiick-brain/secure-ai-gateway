@@ -12,3 +12,6 @@ Each security contract in `docs/contracts/` has acceptance tests. `scripts/contr
 | C2 | tests/contract/test_c2_scim.py | test_scim_subset_supported_operations |
 | C2 | tests/contract/test_c2_scim.py | test_scim_subset_rejects_unsupported_filters |
 | C2 | tests/contract/test_c2_scim.py | test_scim_tenant_isolation |
+| C3 | tests/contract/test_c3_retriever.py | test_grant_removed_during_paused_reingestion_reaches_no_model_input |
+| C3 | tests/contract/test_c3_retriever.py | test_zero_hits_and_policy_failure_differ_only_in_audit |
+| C3 | tests/contract/test_c3_retriever.py | test_confirmed_revocation_is_denied_and_unreadable_store_is_policy_failure |
