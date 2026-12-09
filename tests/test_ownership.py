@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -27,11 +28,14 @@ def test_each_path_has_one_known_owner() -> None:
 
 
 def test_top_level_directories_are_owned() -> None:
+    # Only tracked paths count; secrets/, reports/ and virtualenvs are local.
+    tracked = subprocess.run(
+        ["git", "ls-files"],  # noqa: S607
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.splitlines()
+    top_dirs = {f.split("/")[0] for f in tracked if "/" in f}
     owned = {p.rstrip("/").split("/")[0] for p, _ in _rows()}
-    for child in ROOT.iterdir():
-        if child.is_dir() and not child.name.startswith("."):
-            if child.name in {"__pycache__"} or child.name.endswith(".egg-info"):
-                continue
-            if child.name in {"app", "tests"}:
-                continue  # owned per subdirectory
-            assert child.name in owned, child.name
+    assert top_dirs - {"app", "tests"} <= owned
