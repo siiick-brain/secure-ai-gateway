@@ -28,6 +28,11 @@ services:
     profiles: ["crypto"]
     entrypoint: ["python", "-m", "app.audit.checkpointer"]
     restart: unless-stopped
+    # The image's health check probes the gateway's HTTP port, which this
+    # process does not serve; a failed checkpoint exits and the restart policy
+    # covers it.
+    healthcheck:
+      disable: true
     environment:
       PGHOST: postgres
       PGUSER: gateway_checkpointer
