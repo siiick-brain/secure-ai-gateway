@@ -1,0 +1,5 @@
+# Global git config for the tests container. The checkout is mounted from the
+# host and owned by another uid, and git honours safe.directory only from global
+# or system config, not from -c or GIT_CONFIG_* variables.
+[safe]
+	directory = /src

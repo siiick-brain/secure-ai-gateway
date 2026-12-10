@@ -56,14 +56,12 @@ jobs:
       - run: docker compose --profile test build tests
       - run: docker compose up --wait
       - name: Pytest with coverage
-        # No fail-under yet; the threshold is raised once the components land.
-        # The checkout is owned by the runner user, not uid 10001, so git inside
-        # the container needs it marked safe for the ownership and secret tests.
+        # The tests service marks /src safe for git through GIT_CONFIG_GLOBAL, so
+        # the ownership and secret scan tests can list tracked files.
         run: >-
           docker compose --profile test run --rm -e COVERAGE_FILE=/tmp/.coverage
-          -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/src
           tests
-          -m "not contract" --cov=app --cov-report=term-missing
+          -m "not contract" --cov=app --cov-report=term-missing --cov-fail-under=85
 
   contract-gate:
     # Runs every registered acceptance test against isolated local services.
