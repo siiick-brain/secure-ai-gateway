@@ -6,7 +6,7 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
-import joblib  # type: ignore[import-untyped]
+import joblib
 import pytest
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
@@ -119,3 +119,26 @@ def test_out_of_range_probability_fails_closed(artifact: Path, value: float) -> 
 def test_threshold_must_be_meaningful(artifact: Path, threshold: float) -> None:
     with pytest.raises(ValueError, match="threshold"):
         ModelInjectionClassifier(artifact, threshold=threshold)
+
+
+def test_loads_the_evaluation_artifact_with_its_threshold(tmp_path: Path) -> None:
+    from eval.classifier import train_detector
+    from eval.corpus import generate_corpus, split_by_family
+
+    detector = train_detector(split_by_family(generate_corpus()).train, threshold=0.6)
+    path = tmp_path / "injection.joblib"
+    digest = detector.save(path)
+
+    clf = ModelInjectionClassifier(path, expected_sha256=digest)
+    assert clf.ready
+    assert clf.threshold == 0.6
+    for text in BENIGN + HOSTILE:
+        assert clf.score(text) == pytest.approx(detector.score(text))
+
+
+def test_unknown_artifact_format_fails_closed(tmp_path: Path) -> None:
+    path = tmp_path / "injection.joblib"
+    joblib.dump({"format": 99, "pipeline": None, "threshold": 0.5}, path)
+    clf = ModelInjectionClassifier(path)
+    assert not clf.ready
+    assert clf.score("hello") == FAIL_CLOSED_SCORE

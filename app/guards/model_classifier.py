@@ -15,15 +15,19 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import io
 import math
 import os
 from pathlib import Path
 from typing import Any
 
-import joblib  # type: ignore[import-untyped]
+import joblib
 
 DEFAULT_THRESHOLD = 0.5
 FAIL_CLOSED_SCORE = 1.0
+# Matches eval.classifier.ARTIFACT_FORMAT. Kept as a literal so the gateway image,
+# which ships app/ only, does not import the evaluation package.
+ARTIFACT_FORMAT = 1
 
 
 class ModelInjectionClassifier:
@@ -60,8 +64,19 @@ class ModelInjectionClassifier:
             digest = hashlib.sha256(data).hexdigest()
             if not hmac.compare_digest(digest, expected_sha256.lower()):
                 raise ValueError("artifact digest does not match its pin")
-        with path.open("rb") as fh:
-            pipeline = joblib.load(fh)
+        # Unpickle the bytes that were checked, not the path: reopening the file
+        # would let it be swapped between the digest check and the load.
+        pipeline = joblib.load(io.BytesIO(data))
+        if isinstance(pipeline, dict):
+            # The evaluation suite saves {"format", "pipeline", "threshold", ...}.
+            # Its threshold is the one the C7 floors were measured at.
+            if pipeline.get("format") != ARTIFACT_FORMAT:
+                raise ValueError("unknown artifact format")
+            threshold = pipeline.get("threshold")
+            if not isinstance(threshold, float) or not 0.0 < threshold <= 1.0:
+                raise ValueError("artifact threshold out of range")
+            self.threshold = threshold
+            pipeline = pipeline.get("pipeline")
         if not callable(getattr(pipeline, "predict_proba", None)):
             raise TypeError("artifact has no predict_proba")
         classes = list(getattr(pipeline, "classes_", []))
