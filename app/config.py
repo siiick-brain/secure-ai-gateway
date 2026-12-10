@@ -35,6 +35,15 @@ class KeycloakSettings:
     audience: str = "gateway-api"
     admin_client_id: str = "gateway-admin"
 
+    @classmethod
+    def from_env(cls) -> KeycloakSettings:
+        d = cls()
+        return cls(
+            base_url=os.environ.get("KEYCLOAK_URL", d.base_url),
+            realm=os.environ.get("KEYCLOAK_REALM", d.realm),
+            audience=os.environ.get("KEYCLOAK_AUDIENCE", d.audience),
+        )
+
     @property
     def issuer(self) -> str:
         return f"{self.base_url}/realms/{self.realm}"
@@ -46,3 +55,29 @@ class KeycloakSettings:
     @property
     def token_url(self) -> str:
         return f"{self.issuer}/protocol/openid-connect/token"
+
+
+def _positive_int(name: str, default: int) -> int:
+    value = int(os.environ.get(name, str(default)))
+    if value < 1:
+        raise ValueError(f"{name} must be at least 1")
+    return value
+
+
+@dataclass(frozen=True, slots=True)
+class RateLimitSettings:
+    """Requests allowed per window. The per-IP budget applies before the token is
+    checked, so it also bounds how fast one address can probe for valid tokens."""
+
+    window_seconds: int = 60
+    per_ip: int = 120
+    per_user: int = 30
+
+    @classmethod
+    def from_env(cls) -> RateLimitSettings:
+        d = cls()
+        return cls(
+            window_seconds=_positive_int("RATE_LIMIT_WINDOW_SECONDS", d.window_seconds),
+            per_ip=_positive_int("RATE_LIMIT_PER_IP", d.per_ip),
+            per_user=_positive_int("RATE_LIMIT_PER_USER", d.per_user),
+        )

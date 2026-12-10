@@ -43,5 +43,7 @@ class ErrorResponse(_Strict):
     """Every refusal uses this shape. Denied and PolicyFailure share
     error="not_available" so a client cannot tell them apart (C3)."""
 
-    error: Literal["invalid_request", "unauthorized", "not_available", "unavailable"]
+    error: Literal[
+        "invalid_request", "unauthorized", "not_available", "rate_limited", "unavailable"
+    ]
     request_id: str
