@@ -25,6 +25,11 @@ def main() -> None:
     _write(
         "keycloak.env", f"KC_BOOTSTRAP_ADMIN_USERNAME=admin\nKC_BOOTSTRAP_ADMIN_PASSWORD={admin}"
     )
+    # Keycloak substitutes this into the realm import, and the gateway reads the
+    # same value from its secret file to call the admin API for logouts.
+    _write("keycloak_admin_client_secret", secrets.token_hex(32))
+    client = (ROOT / "keycloak_admin_client_secret").read_text(encoding="utf-8").strip()
+    _write("keycloak_client.env", f"GATEWAY_ADMIN_CLIENT_SECRET={client}")
     _write("hsm_so_pin", secrets.token_hex(32))
     _write("hsm_user_pin", secrets.token_hex(32))
 
