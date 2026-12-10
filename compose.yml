@@ -5,12 +5,19 @@ name: secure-ai-gateway
 
 include:
   - compose.identity.yml
+  - compose.crypto.yml
+  - compose.agent.yml
 
 services:
   postgres:
     # pgvector 0.8.0 is the first release with iterative index scans, which
     # the filtered retrieval query relies on (see docs/contracts/C4).
     image: pgvector/pgvector:0.8.0-pg17@sha256:40b404964359299eefdd5f8518facf1886c562848cf4de13b6eaf91cb70c2b87
+    # Parallel HNSW builds use shared memory; the 64 MB default fails with
+    # DiskFull on the C4 benchmark corpus. shared_buffers matches the C4
+    # reference hardware so the latency budget is measured on the same footing.
+    shm_size: 1gb
+    command: ["postgres", "-c", "shared_buffers=1GB"]
     environment:
       POSTGRES_DB: gateway
       POSTGRES_USER: gateway_owner
@@ -44,6 +51,24 @@ services:
         condition: service_healthy
     entrypoint: ["python", "-m", "pytest", "-p", "no:cacheprovider"]
 
+  # One-shot schema upgrade, run as the table owner before the gateway or the
+  # checkpointer starts. It then enables login for their roles, which own no
+  # table and hold only the privileges the role migration grants.
+  migrate:
+    profiles: ["app", "crypto"]
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    user: "10001"
+    entrypoint: ["sh", "-c", "alembic upgrade head && python -m app.db.roles"]
+    environment:
+      PGHOST: postgres
+      PGPASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [postgres_password, gateway_app_password, gateway_checkpointer_password]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   # The gateway itself. Opt in with --profile app so a plain `docker compose up`
   # keeps starting only the backing services. It refuses to start until
   # GATEWAY_KEY_PROVIDER and GATEWAY_AUDIT_SIGNER name app.<module>:<factory>
@@ -62,11 +87,28 @@ services:
     cap_drop: [ALL]
     environment:
       PGHOST: postgres
-      PGPASSWORD_FILE: /run/secrets/postgres_password
+      PGUSER: gateway_app
+      PGPASSWORD_FILE: /run/secrets/gateway_app_password
       KEYCLOAK_URL: http://keycloak:8080
-      GATEWAY_KEY_PROVIDER: ${GATEWAY_KEY_PROVIDER:-}
-      GATEWAY_AUDIT_SIGNER: ${GATEWAY_AUDIT_SIGNER:-}
-    secrets: [postgres_password, hsm_user_pin]
+      KEYCLOAK_ADMIN_CLIENT_SECRET_FILE: /run/secrets/keycloak_admin_client_secret
+      GATEWAY_KEY_PROVIDER: ${GATEWAY_KEY_PROVIDER:-app.production:key_provider}
+      GATEWAY_AUDIT_SIGNER: ${GATEWAY_AUDIT_SIGNER:-app.production:audit_signer}
+      HSM_TOKEN_LABEL: gateway
+      SOFTHSM2_CONF: /etc/gateway/softhsm/softhsm2.conf
+      # fake makes no outbound calls. Set ollama plus OLLAMA_MODEL and
+      # OLLAMA_BASE_URL=http://ollama:11434 to use the local model server.
+      MODEL_BACKEND: ${MODEL_BACKEND:-fake}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
+      # Written by scripts/train_detector.py; the gateway refuses to start
+      # without the artifact or when its digest differs from the pin.
+      INJECTION_CLASSIFIER_PATH: /etc/gateway/models/injection.joblib
+      INJECTION_CLASSIFIER_SHA256: ${INJECTION_CLASSIFIER_SHA256:-}
+    volumes:
+      - softhsm-tokens:/var/lib/softhsm/tokens
+      - ./infra/softhsm:/etc/gateway/softhsm:ro
+      - ./models:/etc/gateway/models:ro
+    secrets: [gateway_app_password, hsm_user_pin, keycloak_admin_client_secret]
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
@@ -74,13 +116,23 @@ services:
         condition: service_healthy
       keycloak:
         condition: service_healthy
+      softhsm-init:
+        condition: service_completed_successfully
+      migrate:
+        condition: service_completed_successfully
 
 secrets:
   keycloak_admin_password:
     file: ./secrets/keycloak_admin_password
+  keycloak_admin_client_secret:
+    file: ./secrets/keycloak_admin_client_secret
   hsm_so_pin:
     file: ./secrets/hsm_so_pin
   hsm_user_pin:
     file: ./secrets/hsm_user_pin
   postgres_password:
     file: ./secrets/postgres_password
+  gateway_app_password:
+    file: ./secrets/gateway_app_password
+  gateway_checkpointer_password:
+    file: ./secrets/gateway_checkpointer_password

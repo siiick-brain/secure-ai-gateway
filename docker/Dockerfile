@@ -17,9 +17,11 @@ WORKDIR /srv
 COPY requirements.lock .
 RUN pip install --require-hashes -r requirements.lock
 
+# The Debian package leaves /var/lib/softhsm as root:softhsm 2770, which the
+# gateway user cannot enter. It owns the token tree instead; the mode stays 2770.
 RUN useradd --system --uid 10001 --home-dir /srv gateway \
-    && mkdir -p /var/lib/softhsm/tokens \
-    && chown gateway /var/lib/softhsm/tokens
+    && mkdir -p /var/lib/softhsm/tokens /var/lib/audit-checkpoints \
+    && chown gateway /var/lib/softhsm /var/lib/softhsm/tokens /var/lib/audit-checkpoints
 
 COPY app ./app
 COPY migrations ./migrations

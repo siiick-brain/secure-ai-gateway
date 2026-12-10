@@ -20,6 +20,8 @@ def _write(name: str, value: str) -> None:
 def main() -> None:
     ROOT.mkdir(exist_ok=True)
     _write("postgres_password", secrets.token_hex(24))
+    _write("gateway_app_password", secrets.token_hex(24))
+    _write("gateway_checkpointer_password", secrets.token_hex(24))
     _write("keycloak_admin_password", secrets.token_hex(24))
     admin = (ROOT / "keycloak_admin_password").read_text(encoding="utf-8").strip()
     _write(

@@ -10,7 +10,8 @@ x-crypto-image: &crypto-image
 services:
   softhsm-init:
     <<: *crypto-image
-    profiles: ["crypto"]
+    # Also under app: the gateway waits for the token to exist.
+    profiles: ["crypto", "app"]
     entrypoint: ["sh", "/etc/gateway/softhsm/init-token.sh"]
     environment:
       HSM_TOKEN_DIR: /var/lib/softhsm/tokens
@@ -29,7 +30,8 @@ services:
     restart: unless-stopped
     environment:
       PGHOST: postgres
-      PGPASSWORD_FILE: /run/secrets/postgres_password
+      PGUSER: gateway_checkpointer
+      PGPASSWORD_FILE: /run/secrets/gateway_checkpointer_password
       HSM_TOKEN_LABEL: gateway
       SOFTHSM2_CONF: /etc/gateway/softhsm/softhsm2.conf
       AUDIT_CHECKPOINT_FILE: /var/lib/audit-checkpoints/checkpoints.jsonl
@@ -38,9 +40,11 @@ services:
       - audit-checkpoints:/var/lib/audit-checkpoints
       - ./infra/softhsm:/etc/gateway/softhsm:ro
     tmpfs: [/tmp]
-    secrets: [hsm_user_pin, postgres_password]
+    secrets: [hsm_user_pin, gateway_checkpointer_password]
     depends_on:
       softhsm-init:
+        condition: service_completed_successfully
+      migrate:
         condition: service_completed_successfully
       postgres:
         condition: service_healthy
