@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import functools
 import json
+import os
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -330,5 +331,7 @@ def to_eval_report(run: EvaluationRun) -> EvalReport:
 def deterministic_report() -> EvalReport:
     """One run per test session: the three C7 tests read the same report."""
     run = evaluate_deterministic()
-    write_reports(run)
+    # The checkout is not writable by the container user on a Linux CI runner,
+    # so CI points this at a scratch directory.
+    write_reports(run, os.environ.get("EVAL_REPORT_DIR", "reports"))
     return to_eval_report(run)

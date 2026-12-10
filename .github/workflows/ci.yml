@@ -82,7 +82,9 @@ jobs:
           docker compose --profile test run --rm --entrypoint sh tests -c
           "alembic upgrade head && alembic downgrade base && alembic upgrade head && alembic check"
       - name: Contract gate
-        run: docker compose --profile test run --rm --entrypoint python tests scripts/contract_gate.py
+        run: >-
+          docker compose --profile test run --rm -e EVAL_REPORT_DIR=/tmp/eval-reports
+          --entrypoint python tests scripts/contract_gate.py
 
   dependency-audit:
     # Uses the advisory database cached by security-db-update.yml. This job
