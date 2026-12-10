@@ -30,7 +30,7 @@ Digests are HMAC-SHA256 under a per-tenant audit digest key held by the `KeyProv
 
 ## Canonical serialization
 
-The canonical bytes are the UTF-8 encoding of a JSON object holding exactly the fields in `SIGNED_FIELDS`, serialized with keys sorted, separators `,` and `:` with no whitespace, `ensure_ascii=False`, and timestamps already formatted as strings in the format above. `entry_hash` and `signature` are not part of the canonical bytes because they are computed from them.
+The canonical bytes are the UTF-8 encoding of a JSON object holding exactly the fields in `SIGNED_FIELDS`, serialized with keys sorted, separators `,` and `:` with no whitespace, `ensure_ascii=False` and timestamps already formatted as strings in the format above. `entry_hash` and `signature` are not part of the canonical bytes because they are computed from them.
 
 ## Chain and concurrency
 

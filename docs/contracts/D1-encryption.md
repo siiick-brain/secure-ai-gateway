@@ -39,7 +39,7 @@ Rotation re-wraps data keys. It never re-encrypts document or chunk content.
 
 1. Create the next KEK in the token and insert its registry row as `pending`.
 2. In one transaction: mark the new version `active` and the old one `retiring`. New wraps now use the new version.
-3. In batches of 100 documents: unwrap each DEK with the old version, wrap it with the new one, and update the row with `WHERE kek_version = <old>`. Commit per batch.
+3. In batches of 100 documents: unwrap each DEK with the old version, wrap it with the new one and update the row with `WHERE kek_version = <old>`. Commit per batch.
 4. When no document references the old version, mark it `retired`. Its token object is destroyed after a retention period.
 
 ## Recovery from an interrupted rotation
