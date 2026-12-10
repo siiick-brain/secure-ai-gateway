@@ -1,0 +1,29 @@
+# Advisories accepted for now, with the reason. Each entry expires so the scan
+# fails again and the decision is reviewed; see docs/supply-chain.md.
+#
+# orjson 3.13.0: hash collision, use-after-free and buffer overflows in
+# loads()/dumps(), no fixed release yet. LangGraph imports it at startup through
+# langgraph_sdk, so it cannot be dropped from the lockfile. No request data
+# reaches it: the gateway parses JSON with the standard library, compiles its
+# graph without a checkpointer, never uses the LangGraph remote client and runs
+# with LangSmith tracing off and no outbound network.
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-4403"
+ignoreUntil = 2027-02-09T00:00:00Z
+reason = "orjson via langgraph_sdk; no request data reaches orjson; no fix released"
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-4404"
+ignoreUntil = 2027-02-09T00:00:00Z
+reason = "orjson via langgraph_sdk; no request data reaches orjson; no fix released"
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-4405"
+ignoreUntil = 2027-02-09T00:00:00Z
+reason = "orjson via langgraph_sdk; no request data reaches orjson; no fix released"
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-4406"
+ignoreUntil = 2027-02-09T00:00:00Z
+reason = "orjson via langgraph_sdk; no request data reaches orjson; no fix released"
