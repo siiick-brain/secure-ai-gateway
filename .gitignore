@@ -18,3 +18,4 @@ secrets/
 *.pem
 *.key
 softhsm-tokens/
+models/

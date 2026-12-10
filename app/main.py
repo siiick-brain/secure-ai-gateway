@@ -6,30 +6,36 @@ time, and the user dependency is a local of create_app.
 
 import importlib
 import os
+import threading
 import uuid
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import Engine, create_engine
 from starlette.concurrency import run_in_threadpool
 
+from app import production
 from app.agent.fake_model import FakeChatModel
 from app.agent.graph import AgentDeps, GatewayAgent
 from app.audit.signing import Signer
 from app.audit.sink import PgAuditSink
 from app.auth.dependencies import TokenValidatorLike, user_dependency
+from app.auth.logout_worker import run_forever as run_logout_worker
 from app.auth.revocation import PgRevocationStore
+from app.auth.scim import scim_router
 from app.auth.tokens import TokenValidator
 from app.config import KeycloakSettings, RateLimitSettings, database_url
-from app.contracts.guard import ChatModel
+from app.contracts.guard import ChatModel, InjectionClassifier
 from app.contracts.identity import RevocationStore, UserContext
 from app.contracts.keys import KeyProvider
 from app.db.ratelimit import PgRateLimiter, RateLimiter, RateLimiterUnavailable
 from app.guards.classifier import PhraseClassifier
+from app.production import ProductionConfigError
 from app.rag.embeddings import HashEmbedder
 from app.rag.grants import PgAuthorizer
 from app.rag.retriever import PgRetriever
@@ -59,10 +65,6 @@ class Gateway:
     limits: RateLimitSettings = field(default_factory=RateLimitSettings)
 
 
-class ProductionConfigError(RuntimeError):
-    """A required production dependency is missing. The process must not start."""
-
-
 def _error(request: Request, status: int, headers: Mapping[str, str] | None = None) -> JSONResponse:
     body = ErrorResponse(
         error=_ERRORS.get(status, "unavailable"),  # type: ignore[arg-type]
@@ -87,8 +89,34 @@ def _check_limit(limiter: RateLimiter, scope: str, key: str, limit: int) -> None
         raise HTTPException(status_code=429, headers={"Retry-After": str(decision.retry_after)})
 
 
-def create_app(gateway: Gateway) -> FastAPI:
-    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+BackgroundTask = Callable[[threading.Event], None]
+
+
+def create_app(
+    gateway: Gateway,
+    *,
+    routers: tuple[APIRouter, ...] = (),
+    background: tuple[BackgroundTask, ...] = (),
+) -> FastAPI:
+    """Build the app. Each background task runs in a daemon thread from startup
+    until shutdown sets its stop event."""
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        stop = threading.Event()
+        threads = [threading.Thread(target=task, args=(stop,), daemon=True) for task in background]
+        for thread in threads:
+            thread.start()
+        try:
+            yield
+        finally:
+            stop.set()
+            for thread in threads:
+                thread.join(timeout=5)
+
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+    for router in routers:
+        app.include_router(router)
     authenticate = user_dependency(gateway.validator, gateway.revocations)
     limiter = gateway.limiter
     limits = gateway.limits
@@ -166,6 +194,7 @@ def build_gateway(
     keycloak: KeycloakSettings | None = None,
     limits: RateLimitSettings | None = None,
     model: ChatModel | None = None,
+    classifier: InjectionClassifier | None = None,
 ) -> Gateway:
     """Assemble the production Gateway.
 
@@ -183,10 +212,10 @@ def build_gateway(
         AgentDeps(
             retriever=PgRetriever(engine, HashEmbedder(), keys),
             authorizer=PgAuthorizer(engine),
-            # The deterministic model is the only one in the tree and makes no
-            # outbound calls. A hosted or local model is passed in here once wired.
+            # Defaults keep build_gateway usable in tests; app_from_environment
+            # always passes the configured model and the trained classifier.
             model=model or FakeChatModel(),
-            classifier=PhraseClassifier(),
+            classifier=classifier or PhraseClassifier(),
             audit=PgAuditSink(engine, signer),
             digest=keys.audit_digest,
         )
@@ -221,11 +250,27 @@ def _load_component(variable: str) -> Any:
 
 def app_from_environment() -> FastAPI:
     """Uvicorn factory for the container (uvicorn --factory)."""
+    production.install_pin_filter()
+    engine = production.engine()
     gateway = build_gateway(
         keys=_load_component("GATEWAY_KEY_PROVIDER"),
         signer=_load_component("GATEWAY_AUDIT_SIGNER"),
+        engine=engine,
+        model=production.chat_model(),
+        classifier=production.injection_classifier(),
     )
-    return create_app(gateway)
+    sessions = production.session_terminator()
+
+    def logout_worker(stop: threading.Event) -> None:
+        # Every worker polls the queue. process_due claims rows with SKIP LOCKED,
+        # so two workers never send the same logout twice.
+        run_logout_worker(engine, sessions, stop)
+
+    return create_app(
+        gateway,
+        routers=(scim_router(engine, sessions),),
+        background=(logout_worker,),
+    )
 
 
 def serve() -> None:
@@ -237,8 +282,11 @@ def serve() -> None:
     """
     import uvicorn
 
+    production.install_pin_filter()
     _load_component("GATEWAY_KEY_PROVIDER")
     _load_component("GATEWAY_AUDIT_SIGNER")
+    production.chat_model()
+    production.injection_classifier()
     uvicorn.run(
         "app.main:app_from_environment",
         factory=True,

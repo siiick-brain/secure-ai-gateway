@@ -9,12 +9,21 @@ from sqlalchemy import Engine
 
 from app.config import KeycloakSettings, RateLimitSettings
 from app.db.ratelimit import PgRateLimiter
-from app.main import ProductionConfigError, _load_component, app_from_environment, build_gateway
+from app.main import _load_component, app_from_environment, build_gateway
 from app.main import create_app as create_gateway_app
-from tests.audit.contract_support import SoftwareSigner
+from app.production import ProductionConfigError
 from tests.crypto.ephemeral import EphemeralKeyProvider
 
 APP = Path(__file__).resolve().parents[2] / "app"
+
+
+class UnusedSigner:
+    """These tests never reach an audit write, so the signer is never called."""
+
+    key_id = "unused"
+
+    def sign(self, data: bytes) -> bytes:
+        raise AssertionError("the audit signer should not be called here")
 
 
 def test_application_code_never_imports_tests() -> None:
@@ -32,7 +41,7 @@ def test_application_code_never_imports_tests() -> None:
 
 def test_factory_refuses_to_start_without_keys_or_signer() -> None:
     with pytest.raises(ProductionConfigError, match="KeyProvider"):
-        build_gateway(keys=None, signer=SoftwareSigner())
+        build_gateway(keys=None, signer=UnusedSigner())
     with pytest.raises(ProductionConfigError, match="Signer"):
         build_gateway(keys=EphemeralKeyProvider(), signer=None)
 
@@ -78,7 +87,7 @@ def test_keycloak_settings_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_production_gateway_wires_the_shared_limiter(engine: Engine) -> None:
     gateway = build_gateway(
         keys=EphemeralKeyProvider(),
-        signer=SoftwareSigner(),
+        signer=UnusedSigner(),
         engine=engine,
         keycloak=KeycloakSettings(),
         limits=RateLimitSettings(window_seconds=60, per_ip=2, per_user=2),
