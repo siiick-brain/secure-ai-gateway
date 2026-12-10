@@ -8,7 +8,7 @@ Expect an acknowledgement within five working days. Fixes land on `main` and the
 
 ## What the gateway promises
 
-The gateway answers questions over patient records and must only ever use records the caller is allowed to read. The detailed promises are the contracts in `docs/contracts/`, each with an acceptance test listed in `docs/contract-tests.md`. In short:
+The gateway answers questions over patient records and must only ever use records the caller is allowed to read. The detailed promises are the contracts in `docs/contracts/`, each with an acceptance test listed in `docs/contract-tests.md`. The main ones:
 
 - Every request carries a Keycloak access token. The gateway validates it against the realm JWKS (RS256 only) and checks the shared revocation table before any other work (C1).
 - Retrieval applies the access control list inside the SQL query, so a record the caller may not read is never fetched, decrypted or ranked (C3, C4).
