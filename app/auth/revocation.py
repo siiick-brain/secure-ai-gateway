@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import Engine, Select, exists, select
+from sqlalchemy import Engine, Select, exists, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -34,6 +34,19 @@ def revoke_in_session(session: Session, user: User, reason: str) -> None:
     ).first()
     if live is None:
         session.add(Revocation(tenant=user.tenant, user_id=user.id, reason=reason))
+
+
+def lift_in_session(session: Session, user: User) -> None:
+    """Reactivate the user and lift every live revocation. Rows are kept with
+    lifted_at set so the history of who lost access and when survives."""
+    now = datetime.now(UTC)
+    user.active = True
+    user.updated_at = now
+    session.execute(
+        update(Revocation)
+        .where(Revocation.user_id == user.id, Revocation.lifted_at.is_(None))
+        .values(lifted_at=now)
+    )
 
 
 class PgRevocationStore:
