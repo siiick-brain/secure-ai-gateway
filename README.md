@@ -8,7 +8,7 @@ All patient data in this repository is synthetic. It comes from a local generato
 
 ## Status
 
-The security contracts are defined in `docs/contracts/` and each one has an acceptance test listed in `docs/contract-tests.md`. Those tests fail until the implementation lands.
+The security contracts are defined in `docs/contracts/` and each one has an acceptance test listed in `docs/contract-tests.md`. All of them pass, and CI fails if one is missing, skipped or failing.
 
 ## Quickstart
 
@@ -31,7 +31,16 @@ docker compose --profile test run --rm tests -m "not contract"
 docker compose --profile test run --rm --entrypoint python tests scripts/contract_gate.py
 ```
 
-The gateway service itself is behind the `app` profile. It will not start until `GATEWAY_KEY_PROVIDER` and `GATEWAY_AUDIT_SIGNER` name the HSM-backed key provider and audit signer; see `docs/architecture.md`.
+To run the gateway itself, train the injection classifier, pin its digest and start the `app` profile. It initializes the SoftHSM token, migrates the schema and serves on `127.0.0.1:8000`:
+
+```sh
+export INJECTION_CLASSIFIER_SHA256=$(docker compose --profile test run --rm --no-deps \
+    --entrypoint python tests scripts/train_detector.py | tail -1)
+docker compose --profile app up --wait gateway
+docker compose --profile app exec gateway python -m app.tenants provision --tenant t1
+```
+
+The last command prints the tenant's SCIM bearer token once. See `docs/architecture.md` for what the gateway checks at startup.
 
 Further reading: `docs/architecture.md` for the request flow, `SECURITY.md` for the threat model and reporting, `docs/supply-chain.md` for pinning and scanning.
 

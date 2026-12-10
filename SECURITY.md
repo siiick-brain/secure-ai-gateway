@@ -18,7 +18,7 @@ The gateway answers questions over patient records and must only ever use record
 - Record text is encrypted at rest under per-document data keys wrapped by a key held in an HSM (D1).
 - Requests are rate limited per client address before authentication and per tenant and user after it. Counters live in PostgreSQL so the limit holds across workers. If the counter store is unreachable the request is refused.
 
-Not all of these are implemented yet. SCIM provisioning (C2), audit verification and checkpoints (C5), the HSM key provider and rotation (D1) and the evaluation floors (C7) are still in progress; `python scripts/contract_gate.py` reports which contract tests pass today.
+The gateway runs as a database role that can append to the audit log but cannot change it or write checkpoints, so a compromised gateway process cannot alter past audit entries or the signed checkpoints that anchor them. `python scripts/contract_gate.py` runs every acceptance test and fails if one is missing, skipped or failing.
 
 Every failure path fails closed: an unreachable IdP, revocation store, policy store, audit sink, key provider or rate limit store produces a refusal, never an answer. Refusals use one fixed body shape so a client cannot tell whether a restricted record exists.
 

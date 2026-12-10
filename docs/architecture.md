@@ -58,6 +58,14 @@ Every refusal uses the same `ErrorResponse` body, `{"error": ..., "request_id": 
 
 ## Deployment
 
-`docker/Dockerfile` builds one image used for both the gateway and the integration suite. The container runs `python -m app.main` as uid 10001. That entry point resolves the key provider and audit signer named by `GATEWAY_KEY_PROVIDER` and `GATEWAY_AUDIT_SIGNER` before uvicorn starts its workers; if either is missing or does not resolve to a factory under `app.`, the process exits. There is no in-memory fallback.
+`docker/Dockerfile` builds one image used for the gateway, the checkpointer and the integration suite. The container runs `python -m app.main` as uid 10001. Before uvicorn starts its workers, that entry point builds every component the gateway needs and exits if any of them fails:
+
+- the key provider and audit signer named by `GATEWAY_KEY_PROVIDER` and `GATEWAY_AUDIT_SIGNER`, which must be factories under `app.` (the Compose defaults are the SoftHSM ones in `app/production.py`; there is no in-memory fallback);
+- the chat model chosen by `MODEL_BACKEND` (`fake` by default, or `ollama`);
+- the injection classifier at `INJECTION_CLASSIFIER_PATH`, which must match the SHA-256 in `INJECTION_CLASSIFIER_SHA256`.
+
+On first start the key provider registers `kek-v1`, and on every start it registers any KEK a crashed rotation left in the token. Each worker also serves the SCIM endpoints under `/scim/v2` and runs the Keycloak logout retry loop in a background thread.
+
+The app profile starts four services in order. `softhsm-init` creates the token. `migrate` upgrades the schema as the table owner and enables login for `gateway_app` and `gateway_checkpointer`, which own no tables. The gateway then connects as `gateway_app`, which may append to `audit_log` but not change it and may read `audit_checkpoint` but not write it. The checkpointer, under the `crypto` profile, connects as `gateway_checkpointer` and is the only service that mounts the checkpoint volume.
 
 The `gateway` Compose service is behind the `app` profile. It runs with a read-only root filesystem, `no-new-privileges`, all Linux capabilities dropped and its port published on loopback only. Database and IdP credentials arrive as Docker secrets under `/run/secrets`, never as environment variables.
