@@ -4,7 +4,7 @@ Nodes run in a fixed order: check_input, classify, retrieve,
 authorize_before_dispatch, generate, validate_output, authorize_before_release,
 record_release, release. Any node can end the request through withhold, which
 records the cause and returns a refusal. Nothing is streamed: the answer leaves
-only after release (rule 7).
+only after release.
 """
 
 from __future__ import annotations
@@ -85,8 +85,6 @@ class GatewayAgent:
         result: AgentResult = final["result"]
         return result
 
-    # -- helpers ---------------------------------------------------------------
-
     def _hmac(self, state: State, data: bytes) -> str:
         return self._d.digest(state["user"].tenant, data)
 
@@ -129,8 +127,6 @@ class GatewayAgent:
         # would pass everything. Treat a non-finite score as a hit.
         score = self._d.classifier.score(text)
         return not math.isfinite(score) or score >= self._d.classifier.threshold
-
-    # -- nodes -----------------------------------------------------------------
 
     def check_input(self, state: State) -> State:
         reason = check_question(state["question"])
@@ -262,10 +258,8 @@ class GatewayAgent:
         try:
             self._audit(state, Decision.RELEASE_WITHHELD, rule)
         except AuditSinkError:
-            pass  # already refusing; a sink outage cannot make this less closed
+            pass  # already refusing, so an audit outage changes nothing here
         return {"result": AgentResult(status, None, (), error)}
-
-    # -- wiring ----------------------------------------------------------------
 
     def _build(self) -> Any:
         g = StateGraph(State)

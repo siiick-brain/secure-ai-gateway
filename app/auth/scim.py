@@ -272,9 +272,6 @@ def _unique_violation_is_409() -> Iterator[None]:
         raise
 
 
-# -- request bodies --------------------------------------------------------------
-
-
 def _check_schemas(schemas: list[str], expected: str) -> None:
     if not schemas or any(s != expected for s in schemas):
         raise _invalid_value()
@@ -357,9 +354,6 @@ def _optional_name(value: Any) -> str | None:
     return value
 
 
-# -- rendering -------------------------------------------------------------------
-
-
 def _groups_by_user(
     session: Session, tenant: str, user_ids: Iterable[uuid.UUID]
 ) -> dict[uuid.UUID, list[dict[str, str]]]:
@@ -438,9 +432,6 @@ def _render_group(session: Session, tenant: str, group: Group) -> dict[str, Any]
     return group_resource(group, _members_by_group(session, tenant, [group.id]).get(group.id, []))
 
 
-# -- lookups ---------------------------------------------------------------------
-
-
 def _load_user(session: Session, tenant: str, raw_id: str, *, lock: bool = False) -> User:
     stmt = select(User).where(User.id == _parse_id(raw_id), User.tenant == tenant)
     if lock:
@@ -499,9 +490,6 @@ def _member_refs(value: Any) -> list[ScimRef]:
         return [ScimRef.model_validate(v) for v in value]
     except ValidationError:
         raise _invalid_value() from None
-
-
-# -- router ----------------------------------------------------------------------
 
 
 def _service_provider_config() -> dict[str, Any]:
@@ -577,8 +565,6 @@ def scim_router(
     @router.get("/ServiceProviderConfig")
     def service_provider_config(_tenant: Tenant) -> Response:
         return _json(200, _service_provider_config())
-
-    # -- users -------------------------------------------------------------------
 
     @router.get("/Users")
     def list_users(tenant: Tenant, request: Request) -> Response:
@@ -719,8 +705,6 @@ def scim_router(
             uid, subject = user.id, user.external_id
         schedule_logout(background, tenant, uid, {subject})
         return Response(status_code=204)
-
-    # -- groups ------------------------------------------------------------------
 
     @router.get("/Groups")
     def list_groups(tenant: Tenant, request: Request) -> Response:

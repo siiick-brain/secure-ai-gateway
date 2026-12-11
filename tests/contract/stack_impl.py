@@ -194,8 +194,6 @@ class StackImpl:
     _engines: list[Engine] = field(default_factory=list)
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
-    # -- plumbing --------------------------------------------------------------
-
     def engine(self, service: str) -> Engine:
         eng = create_engine(self.url, poolclass=NullPool)
 
@@ -233,8 +231,6 @@ class StackImpl:
         self.executor.shutdown(wait=False, cancel_futures=True)
         for eng in self._engines:
             eng.dispose()
-
-    # -- Stack protocol --------------------------------------------------------
 
     def worker(self, name: str) -> Worker:
         with self._lock:

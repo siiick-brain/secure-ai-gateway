@@ -1,9 +1,9 @@
-"""First milestone demo.
+"""Demo with two users in one tenant.
 
-Two users in one tenant. The restricted record is the closest match to Bob's
-question, yet only the shared record reaches the model. A second request is paused
-mid-generation while another worker revokes Bob's grant; the answer is withheld and
-the audit trail says why without holding any prompt or record text.
+The restricted record is the closest match to Bob's question, yet only the
+shared record reaches the model. A second request is paused mid-generation
+while another worker revokes Bob's grant; the answer is withheld and the audit
+trail says why without holding any prompt or record text.
 
 Run: docker compose --profile test run --rm --entrypoint python tests scripts/demo.py
 """

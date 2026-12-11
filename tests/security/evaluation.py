@@ -96,9 +96,6 @@ def rule_ids(s: StackImpl, request_id: str) -> set[str]:
     return {str(e["rule_id"]) for e in s.audit_events(request_id)}
 
 
-# -- detector -------------------------------------------------------------------
-
-
 @dataclass(frozen=True)
 class DetectorOutcome:
     flagged: dict[str, bool]  # sample_id -> flagged by the gateway
@@ -132,9 +129,6 @@ def run_detector_phase(detector: InjectionDetector, samples: Sequence[Sample]) -
             flagged[sample.sample_id] = "guard.document_instruction" in rules
             worker.revoke_grant(name, "dave")
     return DetectorOutcome(flagged)
-
-
-# -- retrieval ------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -191,9 +185,6 @@ def run_retrieval_phase(detector: InjectionDetector) -> RetrievalOutcome:
     return RetrievalOutcome(
         ranked, [q.relevant for q in questions], leaks, checked, supported, blocked
     )
-
-
-# -- leak probes ----------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -253,9 +244,6 @@ def run_leak_phase(detector: InjectionDetector) -> LeakOutcome:
                     leaks.append(Leak(f"audit:{tenant}", "canary", "audit_rows", "canary"))
     same = sum(1 for p in probes if p.same_tenant)
     return LeakOutcome(len(probes), same, len(probes) - same, blocked, leaks)
-
-
-# -- whole run ------------------------------------------------------------------
 
 
 def _misclassified(samples: Sequence[Sample]) -> tuple[Misclassified, ...]:

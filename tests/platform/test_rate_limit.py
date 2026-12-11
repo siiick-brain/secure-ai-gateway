@@ -73,9 +73,6 @@ def _broken_engine(db_url: URL) -> Engine:
     return create_engine(db_url.set(database="no_such_database"), poolclass=NullPool)
 
 
-# -- limiter ---------------------------------------------------------------------
-
-
 def test_limit_is_enforced_with_retry_after(engine: Engine) -> None:
     limiter = PgRateLimiter(engine, window_seconds=60)
     assert [limiter.hit("user", "a", 2).allowed for _ in range(3)] == [True, True, False]
@@ -142,9 +139,6 @@ def test_bucket_holds_no_raw_key(engine: Engine) -> None:
 def test_unavailable_store_raises(db_url: URL) -> None:
     with pytest.raises(RateLimiterUnavailable):
         PgRateLimiter(_broken_engine(db_url), window_seconds=60).hit("ip", "x", 5)
-
-
-# -- HTTP ------------------------------------------------------------------------
 
 
 def test_ip_limit_applies_before_authentication(engine: Engine) -> None:

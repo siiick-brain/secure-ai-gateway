@@ -92,8 +92,6 @@ class HsmKeyProvider:
     def close(self) -> None:
         self._hsm.close()
 
-    # -- KeyProvider ---------------------------------------------------------
-
     def active_version(self) -> int:
         if self._source is not None:
             return self._source()
@@ -176,8 +174,6 @@ class HsmKeyProvider:
             raise KeyProviderError(f"audit digest failed: {exc}") from None
         return mac.hex()
 
-    # -- rotation support ----------------------------------------------------
-
     def activate(self, version: int) -> None:
         if self._source is None:
             self._active = version
@@ -232,8 +228,6 @@ class HsmKeyProvider:
         """Create the tenant's digest key ahead of first use. Provisioning calls
         this so that two gateway processes never race to create it."""
         self.audit_digest(tenant, b"")
-
-    # -- internals -----------------------------------------------------------
 
     def _bootstrap(self) -> int:
         versions = self.token_versions()

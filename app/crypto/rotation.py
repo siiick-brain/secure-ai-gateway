@@ -131,8 +131,6 @@ class KeyRotator:
                     purged.append(version)
         return purged
 
-    # -- steps -----------------------------------------------------------------
-
     def _advance(self) -> int:
         """Steps 1 and 2 under the registry lock, so two rotation requests
         cannot both create a version."""

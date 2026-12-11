@@ -183,9 +183,6 @@ def create_app(
     return app
 
 
-# -- production wiring ---------------------------------------------------------
-
-
 def build_gateway(
     *,
     keys: KeyProvider | None,

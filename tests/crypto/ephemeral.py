@@ -1,5 +1,7 @@
-"""In-memory KeyProvider for the integration suite until the SoftHSM provider is
-wired into the harness. Keys live only in this process and die with it."""
+"""In-memory KeyProvider for tests that do not need SoftHSM.
+
+Keys live only in this process and die with it.
+"""
 
 from __future__ import annotations
 

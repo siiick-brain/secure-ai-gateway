@@ -90,9 +90,6 @@ def assert_error(status: int, body: dict[str, Any], expected: int, scim_type: st
     assert body.get("scimType") == scim_type
 
 
-# -- tokens ----------------------------------------------------------------------
-
-
 def test_token_is_stored_only_as_its_sha256(engine: Engine) -> None:
     token = issue_token(engine, "t1")
     with Session(engine) as s:
@@ -120,9 +117,6 @@ def test_requests_without_a_valid_token_get_401(scim: Scim, header: str | None) 
     for path in ("/Users", "/Groups", "/ServiceProviderConfig", "/Bulk"):
         resp = scim.http.get(f"/scim/v2{path}", headers=headers)
         assert_error(resp.status_code, resp.json(), 401, None)
-
-
-# -- tenant isolation ------------------------------------------------------------
 
 
 def test_other_tenant_cannot_see_or_change_a_user(scim: Scim, engine: Engine) -> None:
@@ -180,9 +174,6 @@ def test_group_cannot_include_another_tenants_user(scim: Scim) -> None:
     assert_error(status, err, 400, "invalidValue")
     status, err = scim.call("GET", f"/Groups/{own['id']}", tenant="t1")
     assert_error(status, err, 404, None)
-
-
-# -- users -----------------------------------------------------------------------
 
 
 def test_create_read_and_conflict(scim: Scim) -> None:
@@ -362,9 +353,6 @@ def test_create_inactive_user_is_revoked_from_the_start(scim: Scim, engine: Engi
     assert live_revocations(engine, carol["id"]) == 1
 
 
-# -- filters and pagination ------------------------------------------------------
-
-
 @pytest.mark.parametrize(
     "query",
     [
@@ -428,9 +416,6 @@ def test_pagination_is_ordered_by_id_and_capped(scim: Scim) -> None:
     assert (clamped["startIndex"], clamped["itemsPerPage"]) == (1, 5)
     _, empty = scim.call("GET", "/Users?count=0")
     assert (empty["totalResults"], empty["Resources"]) == (5, [])
-
-
-# -- groups ----------------------------------------------------------------------
 
 
 def test_group_lifecycle(scim: Scim) -> None:
@@ -498,9 +483,6 @@ def test_unsupported_endpoints_are_refused(scim: Scim, method: str, path: str) -
     assert_error(status, err, 404, None)
     _, still = scim.call("GET", f"/Groups/{group['id']}")
     assert still["displayName"] == "g"
-
-
-# -- service provider config and rate limit ----------------------------------------
 
 
 def test_service_provider_config(scim: Scim) -> None:

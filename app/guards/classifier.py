@@ -1,6 +1,7 @@
-"""Deterministic injection classifier used until the trained model is wired in.
+"""Phrase-list injection classifier for tests and the demo.
 
-A fixed phrase list scoring 0 or 1 keeps guard tests independent of model scores.
+It scores 0 or 1, so guard tests do not depend on model scores. Production
+loads the trained model through app/guards/model_classifier.py.
 """
 
 from __future__ import annotations

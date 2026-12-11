@@ -112,9 +112,6 @@ def _visible_docs(w: World, user: UserContext) -> set[uuid.UUID]:
     return by_set
 
 
-# -- ACL predicate -------------------------------------------------------------
-
-
 def test_user_grant_is_visible_until_revoked(world: World) -> None:
     doc = world.doc("Cardiology note.", readers=("alice",))
     assert _visible_docs(world, ctx("alice")) == {doc}
@@ -163,9 +160,6 @@ def test_unpublished_revision_is_invisible_mid_ingestion(world: World) -> None:
             visible_chunks(ctx("alice"), world.users["alice"], Chunk.revision)
         ).scalars()
         assert sorted(after) == [2, 2]
-
-
-# -- plan selection ------------------------------------------------------------
 
 
 def test_count_eligible_stops_after_the_cap(world: World) -> None:
@@ -243,9 +237,6 @@ def test_ann_settings_end_with_the_transaction(world: World) -> None:
             assert s.execute(select(func.current_setting("hnsw.ef_search"))).scalar() == "40"
     finally:
         engine.dispose()
-
-
-# -- typed outcomes ------------------------------------------------------------
 
 
 def test_outcomes_retrieved_zero_hits_and_unknown_user(world: World) -> None:
