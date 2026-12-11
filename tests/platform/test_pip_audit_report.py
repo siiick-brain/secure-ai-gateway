@@ -51,3 +51,30 @@ def test_report_for_other_lockfile_is_skipped(tmp_path: Path) -> None:
 
 def test_missing_cache_fails(tmp_path: Path) -> None:
     assert checker.main(tmp_path / "absent", tmp_path / "requirements.lock") == 1
+
+
+ACCEPTANCE = """
+[[IgnoredVulns]]
+id = "PYSEC-0000-1"
+ignoreUntil = 2027-02-09T00:00:00Z
+reason = "test"
+"""
+
+
+def test_accepted_advisory_passes_until_it_expires(tmp_path: Path) -> None:
+    from datetime import UTC, datetime
+
+    cache, lock = _cache(tmp_path, b"a==1\n", [{"id": "PYSEC-0000-1"}])
+    config = tmp_path / "osv-scanner.toml"
+    config.write_text(ACCEPTANCE)
+    before = datetime(2027, 1, 1, tzinfo=UTC)
+    after = datetime(2027, 3, 1, tzinfo=UTC)
+    assert checker.main(cache, lock, config, now=before) == 0
+    assert checker.main(cache, lock, config, now=after) == 1
+
+
+def test_acceptance_without_expiry_is_ignored(tmp_path: Path) -> None:
+    cache, lock = _cache(tmp_path, b"a==1\n", [{"id": "PYSEC-0000-1"}])
+    config = tmp_path / "osv-scanner.toml"
+    config.write_text('[[IgnoredVulns]]\nid = "PYSEC-0000-1"\nreason = "test"\n')
+    assert checker.main(cache, lock, config) == 1

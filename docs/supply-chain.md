@@ -18,13 +18,13 @@ Only `.github/workflows/security-db-update.yml` contacts advisory sources. It ru
 
 The `dependency-audit` job in `ci.yml` restores the newest snapshot and scans `requirements.lock` with `--offline-vulnerabilities`. If no snapshot exists the job fails rather than fetching one. The result therefore depends on the snapshot date, which appears in the cache key.
 
-The same update job installs the lockfile, runs pip-audit against it and caches the JSON report together with the SHA-256 of the lockfile it audited. pip-audit has no offline mode, so it cannot run in the audit job itself. `dependency-audit` then runs `scripts/pip_audit_report.py`, which fails on any reported vulnerability. When a branch changes the lockfile the cached report no longer applies; the script says so and passes, and the osv-scanner step remains the check for the new pins.
+The same update job installs the lockfile, runs pip-audit against it and caches the JSON report together with the SHA-256 of the lockfile it audited. pip-audit has no offline mode, so it cannot run in the audit job itself. `dependency-audit` then runs `scripts/pip_audit_report.py`, which fails on any reported vulnerability not accepted in `osv-scanner.toml`. When a branch changes the lockfile the cached report no longer applies; the script says so and passes, and the osv-scanner step remains the check for the new pins.
 
 The release checksum file comes from the same release page as the binary. That catches a corrupted download but not a compromised release. Pinning the checksum in this repository would close that gap and is tracked as an open item.
 
 ### Accepted advisories
 
-`osv-scanner.toml` lists advisories the scan ignores for now. Each entry names the reason and expires, after which the audit job fails again until someone renews or removes it.
+`osv-scanner.toml` lists advisories both scans ignore for now. Each entry names the reason and expires, after which the audit job fails again until someone renews or removes it.
 
 - `orjson` 3.13.0 (PYSEC-2026-4403 to 4406, until 2027-02-09). Memory-safety bugs in `loads()` and `dumps()` with no fixed release. LangGraph imports `orjson` at startup through `langgraph_sdk`, so removing it breaks the agent. The gateway does not pass request data to it: FastAPI parses bodies with the standard library, the graph runs without a checkpointer, the LangGraph remote client is never used and LangSmith tracing is off. Upgrade the pin as soon as a fixed `orjson` is released.
 
