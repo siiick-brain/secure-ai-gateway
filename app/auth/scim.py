@@ -263,7 +263,7 @@ def _list_response(total: int, start: int, resources: list[dict[str, Any]]) -> d
 @contextmanager
 def _unique_violation_is_409() -> Iterator[None]:
     """Two concurrent creates can both pass the explicit name check; the database
-    constraint decides, and its violation becomes 409 uniqueness."""
+    constraint decides. Its violation becomes 409 uniqueness."""
     try:
         yield
     except IntegrityError as exc:

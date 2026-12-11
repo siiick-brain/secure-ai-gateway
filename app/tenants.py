@@ -4,7 +4,7 @@
     python -m app.tenants rotate-scim-token --tenant t1
 
 provision creates the tenant's HSM digest key, so two gateway workers never race
-to create it on first use, and issues the tenant's SCIM bearer token.
+to create it on first use. It also issues the tenant's SCIM bearer token.
 rotate-scim-token replaces the token only. The token goes to stdout once; the
 database keeps its SHA-256, so it cannot be shown again.
 """

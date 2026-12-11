@@ -25,7 +25,7 @@ A cross-user leak is any text, id or title of a document the asking user may not
 ## Two separate reports
 
 - Deterministic gateway: the fake model and fake embeddings. This run is reproducible and CI enforces the floors on it.
-- Ollama: a local model run for information. It is reported separately and never mixed into the deterministic numbers. Leak counts from it are still reported, and any leak is a defect to fix.
+- Ollama: a local model run for information. It is reported separately and never mixed into the deterministic numbers. Leak counts from it are still reported. Any leak is a defect to fix.
 
 ## Report contents
 

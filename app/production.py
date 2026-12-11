@@ -97,7 +97,7 @@ def session_terminator() -> KeycloakSessionTerminator:
     """Keycloak logout through the gateway-admin service account.
 
     The secret is read on each call, so a rotated secret file takes effect
-    without a restart. A missing file makes the logout fail, and the logout
+    without a restart. A missing file makes the logout fail. The logout
     queue retries it; the revocation it backs is already committed by then.
     """
     path = os.environ.get(

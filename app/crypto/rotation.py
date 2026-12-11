@@ -12,8 +12,8 @@ rotate() again:
 4. A retiring version that no document references becomes retired. Its token
    object stays until purge_retired() runs after a retention period.
 
-A document stays readable throughout: its row names the KEK that wrapped it,
-and no KEK is destroyed while a row references it.
+A document stays readable throughout: its row names the KEK that wrapped it.
+No KEK is destroyed while a row references it.
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ _REGISTRY_LOCK = 0x6B6579726F7461
 def _lock_registry(session: Session) -> None:
     """Serialize registry changes. Row locks alone are not enough: a waiter on
     SELECT ... FOR UPDATE wakes with its old snapshot, sees the re-checked old
-    rows but not the version row the winner inserted, and finds no active
+    rows but not the version row the winner inserted. It then finds no active
     version. After this lock the next statement takes a fresh snapshot."""
     session.execute(select(func.pg_advisory_xact_lock(_REGISTRY_LOCK)))
 

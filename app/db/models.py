@@ -121,7 +121,7 @@ class Document(Base):
     dek_wrapped: Mapped[bytes] = mapped_column(LargeBinary)
     kek_version: Mapped[int] = mapped_column(ForeignKey("key_registry.version"), index=True)
     # NULL until the first revision finishes ingestion. Readers only see chunks of
-    # this revision, and it moves in one UPDATE after the new revision is complete.
+    # this revision. It moves in one UPDATE after the new revision is complete.
     active_revision: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = _created()

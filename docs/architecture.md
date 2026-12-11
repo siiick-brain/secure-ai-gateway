@@ -49,12 +49,12 @@ flowchart TD
 5. **Retrieve with the ACL in SQL.** The vector search joins live grants for the user and their groups inside the same query, so a record the caller cannot read is never fetched, decrypted or ranked. A confirmed lack of access and a store error both return `not_available`; only the audit entry tells them apart.
 6. **Authorize before dispatch.** Revocation and the grants of every source document are rechecked. Anything other than allow ends the request before the prompt leaves the gateway.
 7. **Generate.** The model receives the system prompt and the retrieved chunks wrapped as untrusted records. It has no tools.
-8. **Validate output.** Every citation must name a chunk that was supplied, and tool calls are dropped and audited.
+8. **Validate output.** Every citation must name a chunk that was supplied. Tool calls are dropped and audited.
 9. **Authorize before release.** The same recheck runs again, so a grant revoked during generation withholds the answer.
 10. **Durable audit.** The release decision is appended to the per-tenant hash chain and signed. It holds keyed digests of the question, prompt, answer and chunk set, never their text. If the append does not commit, the answer is withheld.
 11. **Release.** Only now does the answer leave. Nothing is streamed before this point.
 
-Every refusal uses the same `ErrorResponse` body, `{"error": ..., "request_id": ...}`, and the request id is minted by the gateway, never taken from the client.
+Every refusal uses the same `ErrorResponse` body, `{"error": ..., "request_id": ...}`. The request id is minted by the gateway, never taken from the client.
 
 ## Deployment
 
@@ -64,7 +64,7 @@ Every refusal uses the same `ErrorResponse` body, `{"error": ..., "request_id": 
 - the chat model chosen by `MODEL_BACKEND` (`fake` by default, or `ollama`);
 - the injection classifier at `INJECTION_CLASSIFIER_PATH`, which must match the SHA-256 in `INJECTION_CLASSIFIER_SHA256`.
 
-On first start the key provider registers `kek-v1`, and on every start it registers any KEK a crashed rotation left in the token. Each worker also serves the SCIM endpoints under `/scim/v2` and runs the Keycloak logout retry loop in a background thread.
+On first start the key provider registers `kek-v1`. On every start it registers any KEK a crashed rotation left in the token. Each worker also serves the SCIM endpoints under `/scim/v2` and runs the Keycloak logout retry loop in a background thread.
 
 The app profile starts four services in order. `softhsm-init` creates the token. `migrate` upgrades the schema as the table owner and enables login for `gateway_app` and `gateway_checkpointer`, which own no tables. The gateway then connects as `gateway_app`, which may append to `audit_log` but not change it and may read `audit_checkpoint` but not write it. The checkpointer, under the `crypto` profile, connects as `gateway_checkpointer` and is the only service that mounts the checkpoint volume.
 

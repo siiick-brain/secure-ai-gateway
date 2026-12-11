@@ -1,6 +1,6 @@
 """Fail on vulnerabilities in the cached pip-audit report.
 
-security-db-update.yml runs pip-audit, which needs network access, and caches
+security-db-update.yml runs pip-audit, which needs network access. It caches
 its JSON report next to the SHA-256 of the lockfile it audited. This script
 reads that cache offline.
 

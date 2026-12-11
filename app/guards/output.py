@@ -47,7 +47,7 @@ def validate(output: ModelOutput, supplied: Iterable[Chunk]) -> Validated:
 
     One unknown id withholds the whole answer rather than dropping that citation:
     a model that cites a chunk it was never shown is either confused or repeating
-    an id planted in a record, and the remaining text may depend on it.
+    an id planted in a record. The remaining text may depend on it.
     """
     denied = denied_tool_calls(output)
     by_id = {c.chunk_id: c for c in supplied}

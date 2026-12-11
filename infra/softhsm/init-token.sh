@@ -29,7 +29,7 @@ if softhsm2-util --show-slots | grep -Eq "^[[:space:]]*Label:[[:space:]]+${label
 fi
 
 # Strip all whitespace, CR included: the gateway reads the same files with
-# str.strip(), and a secret file written on Windows ends in CRLF.
+# str.strip(). A secret file written on Windows ends in CRLF.
 read_pin() { tr -d '[:space:]' < "$1"; }
 
 softhsm2-util --init-token --free --label "$label" \

@@ -82,7 +82,7 @@ def fake_embedding(text: str, seed: int = DEFAULT_SEED) -> npt.NDArray[np.float6
 
     Each token maps to a random direction drawn from a hash of the token; the chunk
     vector is their weighted, normalized sum. Texts that share words point the same
-    way, and the record code, weighted up and unique to each record, keeps the chunks
+    way. The record code, weighted up and unique to each record, keeps the chunks
     of one record together and any two chunks from colliding.
     """
     total = np.zeros(DIM)

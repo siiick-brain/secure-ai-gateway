@@ -20,11 +20,11 @@ pgvector 0.8.0 or later with iterative index scans:
 
 Iterative scans keep pulling candidates from the index until enough rows pass the filter. Without them, a filtered HNSW query returns fewer than k rows whenever the user's authorized rows are rare among the nearest neighbours.
 
-A user with few eligible rows can still exhaust `max_scan_tuples` before reaching them. The retriever first counts the user's eligible chunks with an index-only query. When the count is 5,000 or less, it uses exact search instead: a `MATERIALIZED` CTE selects the eligible rows and the outer query orders them by distance. The HNSW index cannot be used on a materialized CTE, so this path is exact by construction. The 5,000 threshold is a starting value. The benchmark below checks that exact search at that size stays inside the latency budget, and the threshold moves by contract commit if it does not.
+A user with few eligible rows can still exhaust `max_scan_tuples` before reaching them. The retriever first counts the user's eligible chunks with an index-only query. When the count is 5,000 or less, it uses exact search instead: a `MATERIALIZED` CTE selects the eligible rows and the outer query orders them by distance. The HNSW index cannot be used on a materialized CTE, so this path is exact by construction. The 5,000 threshold is a starting value. The benchmark below checks that exact search at that size stays inside the latency budget. The threshold moves by contract commit if it does not.
 
 The exact path narrows the query. Neither path ever drops the ACL predicate.
 
-We do not promise a physical execution order. The planner may apply the filter after the index scan, and approximate indexes can filter late. The contract is about which rows come back and how fast, not the plan shape. Tests check results and timings, not `EXPLAIN` output.
+We do not promise a physical execution order. The planner may apply the filter after the index scan. Approximate indexes can filter late. The contract is about which rows come back and how fast, not the plan shape. Tests check results and timings, not `EXPLAIN` output.
 
 Rejected: a partial HNSW index per ACL bucket. Grants are per document and per principal and change at runtime, so the number of buckets grows with users and groups and every grant change would need DDL.
 

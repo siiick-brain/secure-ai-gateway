@@ -73,8 +73,8 @@ def scim(
     is_user_create = method.upper() == "POST" and path.split("?")[0] == "/Users"
     if is_user_create and body is not None and "externalId" not in body:
         # A real provisioning client sends the IdP's id for the user. Keycloak is
-        # the IdP here, so the user gets a Keycloak account and its subject, and
-        # tokens Keycloak later issues for that user map to this SCIM row.
+        # the IdP here, so the user gets a Keycloak account and its subject.
+        # Tokens Keycloak later issues for that user map to this SCIM row.
         subject = stack.realm.ensure_user(str(body["userName"]), tenant)
         body = {**body, "externalId": subject}
     resp = client.http.request(

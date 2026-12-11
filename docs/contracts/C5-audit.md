@@ -41,7 +41,7 @@ The canonical bytes are the UTF-8 encoding of a JSON object holding exactly the 
 
 ## Checkpoints
 
-A separate checkpointer process signs `(tenant, seq, entry_hash, created_at)` of the current head with its own Ed25519 key every 60 seconds or every 100 entries per tenant, whichever comes first. It writes the checkpoint to `audit_checkpoint`, which the application role cannot modify, and appends it to a file on a separate volume that the gateway does not mount.
+A separate checkpointer process signs `(tenant, seq, entry_hash, created_at)` of the current head with its own Ed25519 key every 60 seconds or every 100 entries per tenant, whichever comes first. It writes the checkpoint to `audit_checkpoint`, which the application role cannot modify. It also appends it to a file on a separate volume that the gateway does not mount.
 
 The verifier checks every entry's hash, signature, `seq` continuity and `prev_hash` link, then checks that each checkpoint still matches the entry at its `seq`. This detects edits, deletions and reordering anywhere up to the latest checkpoint.
 

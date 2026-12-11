@@ -1,4 +1,4 @@
-"""Every refusal path ends in withhold with the right status, and nothing past the
+"""Every refusal path ends in withhold with the right status. Nothing past the
 refusal runs."""
 
 from __future__ import annotations

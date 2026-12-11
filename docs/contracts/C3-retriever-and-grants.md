@@ -23,7 +23,7 @@ The interface does not say how the ACL is evaluated. The first implementation is
 | `ZeroHits` | 200 | Fixed text: no accessible record answers the question. No citations |
 | `Denied`, `PolicyFailure` | 403 | `{"error": "not_available", "request_id": "..."}` |
 
-`Denied` and `PolicyFailure` produce byte-identical bodies apart from `request_id`. No response contains a document id, title or text the caller may not read, and nothing in a response depends on whether a restricted document matched the query.
+`Denied` and `PolicyFailure` produce byte-identical bodies apart from `request_id`. No response contains a document id, title or text the caller may not read. Nothing in a response depends on whether a restricted document matched the query.
 
 ## Audit
 

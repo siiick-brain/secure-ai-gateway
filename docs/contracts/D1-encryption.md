@@ -1,6 +1,6 @@
 # D1: Envelope encryption and key handling
 
-## What is stored, and in what form
+## What is stored and in what form
 
 | Data | Stored as | Where it is decrypted | Who can read the plaintext |
 |---|---|---|---|
@@ -18,7 +18,7 @@
 | Logs | No record text, prompt text, answer text, key material or PINs | | Operators |
 | Model input capture | Test configuration only, in memory | | Tests |
 
-Embeddings are the one representation of record content stored in plaintext. Embedding inversion can recover approximate text from a vector, so the `chunks` table gets the same database access controls as ciphertext would need, and the threat model lists it as an accepted risk.
+Embeddings are the one representation of record content stored in plaintext. Embedding inversion can recover approximate text from a vector, so the `chunks` table gets the same database access controls as ciphertext would need. The threat model lists it as an accepted risk.
 
 When the local Ollama model is used, the prompt crosses a loopback connection in plaintext. Ollama runs with debug logging off so it does not log prompts.
 
@@ -31,7 +31,7 @@ When the local Ollama model is used, the prompt crosses a loopback connection in
 
 ## Key versions
 
-`key_registry` holds one row per KEK: `version`, `label` (`kek-v<version>`), `status` (`pending`, `active`, `retiring`, `retired`), `created_at`, `retired_at`. Exactly one version is `active`. Each document row records the `kek_version` that wrapped its DEK, and unwrap always uses that version.
+`key_registry` holds one row per KEK: `version`, `label` (`kek-v<version>`), `status` (`pending`, `active`, `retiring`, `retired`), `created_at`, `retired_at`. Exactly one version is `active`. Each document row records the `kek_version` that wrapped its DEK. Unwrap always uses that version.
 
 ## Rotation
 

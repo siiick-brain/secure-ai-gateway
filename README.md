@@ -1,14 +1,14 @@
 # secure-ai-gateway
 
-A retrieval-augmented question answering gateway for a healthcare-style setting. Users sign in through Keycloak and ask questions about patient records. The gateway answers only from records the caller is authorized to read, and it keeps that promise when permissions change mid-request, when a dependency fails and when two workers act on the same data at once.
+A retrieval-augmented question answering gateway for a healthcare-style setting. Users sign in through Keycloak and ask questions about patient records. The gateway answers only from records the caller is authorized to read. It keeps that promise when permissions change mid-request, when a dependency fails and when two workers act on the same data at once.
 
 ## Data
 
-All patient data in this repository is synthetic. It comes from a local generator or from Synthea. No real patient data is stored, committed or used in tests, and none should ever be added.
+All patient data in this repository is synthetic. It comes from a local generator or from Synthea. No real patient data is stored, committed or used in tests. None should ever be added.
 
 ## Status
 
-The security contracts are defined in `docs/contracts/` and each one has an acceptance test listed in `docs/contract-tests.md`. All of them pass, and CI fails if one is missing, skipped or failing.
+The security contracts are defined in `docs/contracts/` and each one has an acceptance test listed in `docs/contract-tests.md`. All of them pass. CI fails if one is missing, skipped or failing.
 
 ## Quickstart
 
@@ -22,7 +22,7 @@ docker compose --profile test run --rm --entrypoint alembic tests upgrade head
 docker compose --profile test run --rm --entrypoint python tests scripts/demo.py
 ```
 
-The demo seeds two synthetic records in one tenant. Bob's question is closest to a record only Alice may read; the output shows that only the shared record reaches the model. It then pauses a second request mid-generation while another worker revokes Bob's grant, and prints the withheld answer and the audit trail for that request.
+The demo seeds two synthetic records in one tenant. Bob's question is closest to a record only Alice may read; the output shows that only the shared record reaches the model. It then pauses a second request mid-generation while another worker revokes Bob's grant. The output ends with the withheld answer and the audit trail for that request.
 
 Run the test suite and the contract gate the same way:
 

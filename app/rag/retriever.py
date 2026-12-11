@@ -65,8 +65,8 @@ def count_eligible(session: Session, user: UserContext, user_id: uuid.UUID, cap:
 
     Reads only documents and the (document_id, revision, ordinal) index on chunks,
     so it stays cheap for users who can read most of the tenant. It omits the
-    chunks.tenant test that visible_chunks applies: the count only picks a plan,
-    and both plans still apply the full predicate to the rows they return.
+    chunks.tenant test that visible_chunks applies: the count only picks a plan.
+    Both plans still apply the full predicate to the rows they return.
     """
     eligible = (
         select(literal(1))

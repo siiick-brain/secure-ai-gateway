@@ -1,7 +1,7 @@
 """FastAPI application and wiring.
 
 No postponed annotations here: FastAPI reads the route signatures at definition
-time, and the user dependency is a local of create_app.
+time. The user dependency is a local of create_app.
 """
 
 import importlib

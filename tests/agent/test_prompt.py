@@ -37,7 +37,7 @@ def test_delimiters_in_record_text_are_escaped(hostile: str) -> None:
     escaped = escape_untrusted(text)
     assert not _ANY_TAG.search(escaped)
     rendered = render(Prompt(SYSTEM_PROMPT, "Summarize.", (_chunk(text),)))
-    # Exactly one real block, and the hostile text sits inside it.
+    # Exactly one real block. The hostile text sits inside it.
     assert rendered.count(UNTRUSTED_OPEN) == 1
     assert rendered.count(UNTRUSTED_CLOSE) == 1
     blocks = re.findall(r"<untrusted_record[^>]*>(.*?)</untrusted_record>", rendered, re.S)

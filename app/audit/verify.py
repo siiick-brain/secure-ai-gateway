@@ -11,7 +11,7 @@ Exit status: 0 intact, 1 findings, 2 verification could not run. Status 2 never
 means "probably fine": the caller treats it as a failed check.
 
 Trust: public keys come from the token's public objects of the matching role.
-Adding a public object needs write access to the token directory, and anyone
+Adding a public object needs write access to the token directory. Anyone
 with that access can already use the keys, so this adds no new trust.
 """
 

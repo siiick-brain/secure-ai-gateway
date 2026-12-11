@@ -20,7 +20,7 @@ def format_timestamp(ts: datetime) -> str:
 
 def check_digests(digests: Mapping[str, object]) -> dict[str, str | list[str]]:
     """Accept only declared digest keys holding 64-char lowercase hex. Anything
-    else could be free text, and free text is how PHI reaches a log."""
+    else could be free text. Free text is how PHI reaches a log."""
     clean: dict[str, str | list[str]] = {}
     for key, value in digests.items():
         if key not in DIGEST_KEYS:

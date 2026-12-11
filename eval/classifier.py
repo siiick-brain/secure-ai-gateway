@@ -3,7 +3,7 @@
 The fitted detector implements app.contracts.guard.InjectionClassifier (a threshold
 attribute and score(text)), so the gateway can use it in place of the phrase fake.
 
-Artifacts are pickles, and loading a pickle runs code. load_detector therefore
+Artifacts are pickles. Loading a pickle runs code. load_detector therefore
 checks the SHA-256 of the exact bytes it will unpickle before unpickling them. The
 sidecar digest only catches corruption or a swapped file next to it; a caller that
 must resist an attacker who can write the artifact directory passes expected_sha256

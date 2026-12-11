@@ -4,8 +4,8 @@ services:
   ollama:
     profiles: ["ollama"]
     image: ollama/ollama:0.6.5@sha256:96b7667cb536ab69bfd5cc0c2bd1e29602218e076fe6d34f402b786f17b4fde0
-    # No published port: only services on the Compose network can reach it, and
-    # it receives record text, so it should not listen on the host.
+    # No published port: only services on the Compose network can reach it.
+    # It receives record text, so it should not listen on the host.
     expose: ["11434"]
     environment:
       OLLAMA_HOST: 0.0.0.0:11434

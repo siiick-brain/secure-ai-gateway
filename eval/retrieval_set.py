@@ -1,7 +1,7 @@
 """Synthetic records and labeled questions for retrieval recall with ACLs (C7).
 
 Relevance is judged only among records the asking user may read: a question about
-a record is asked by one of its readers, and a matching record the asker cannot
+a record is asked by one of its readers. A matching record the asker cannot
 read is never counted as relevant.
 """
 
@@ -90,7 +90,7 @@ def build_retrieval_set(
             )
         )
         # Without the patient id several readable records can match; all of them
-        # are relevant, and recall needs every one in the top five.
+        # are relevant. Recall needs every one in the top five.
         same = frozenset(
             x.name
             for x in readable

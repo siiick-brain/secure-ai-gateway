@@ -32,7 +32,7 @@ class PgAuditSink:
 
     def append(self, event: AuditEvent) -> AuditReceipt:
         # Validation errors (ProhibitedAuditField) propagate as they are: they are
-        # caller bugs, and the caller still withholds the answer.
+        # caller bugs. The caller still withholds the answer.
         digests = check_digests(event.digests)
         created_at = format_timestamp(event.created_at)
         Decision(event.decision)
